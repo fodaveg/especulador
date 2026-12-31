@@ -2,6 +2,8 @@
  * Vista del chat (ESP-4): mensajes, input con envío y estados de error con reintento.
  * Sin streaming token a token: cada respuesta se pinta completa al final del turno.
  */
+import { lucideIcon } from './spec-toolbar';
+
 export interface ChatViewRefs {
   readonly root: HTMLElement;
   readonly messages: HTMLElement;
@@ -96,12 +98,39 @@ export function buildChatView(
   return refs;
 }
 
+/** Lucide «check»: resultado de tool OK. */
+const CHECK = ['M20 6 9 17l-5-5'];
+/** Lucide «triangle-alert»: aviso de tool y error. */
+const TRIANGLE_ALERT = [
+  'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z',
+  'M12 9v4',
+  'M12 17h.01'
+];
+/** Lucide «star»: opción recomendada (nunca un carácter Unicode como icono). */
+const STAR = [
+  'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'
+];
+
+/** Icono de estado por tipo de mensaje: el estado nunca va solo por color. */
+const STATUS_ICONS: Partial<Record<MessageKind, readonly string[]>> = {
+  'tool-ok': CHECK,
+  'tool-warn': TRIANGLE_ALERT,
+  error: TRIANGLE_ALERT
+};
+
 export function addMessage(refs: ChatViewRefs, kind: MessageKind, text: string): void {
   const doc = refs.messages.ownerDocument;
   const bubble = doc.createElement('div');
   bubble.className = `esp-msg esp-msg-${kind}`;
-  bubble.textContent = text;
+  const iconPaths = STATUS_ICONS[kind];
+  if (iconPaths) {
+    const icon = lucideIcon(doc, iconPaths);
+    icon.classList.add('esp-msg-icon');
+    bubble.append(icon);
+  }
+  bubble.append(doc.createTextNode(text));
   if (kind === 'error') {
+    bubble.setAttribute('role', 'alert');
     const retry = doc.createElement('button');
     retry.type = 'button';
     retry.className = 'esp-button esp-retry';
@@ -148,7 +177,13 @@ export function addOptionsMessage(
     button.className = option.recommended
       ? 'esp-button esp-option esp-option-recommended'
       : 'esp-button esp-option';
-    button.textContent = option.recommended ? `★ ${option.texto}` : option.texto;
+    if (option.recommended) {
+      const star = lucideIcon(doc, STAR);
+      button.append(star, doc.createTextNode(option.texto));
+      button.setAttribute('aria-label', `${option.texto} (recomendada)`);
+    } else {
+      button.textContent = option.texto;
+    }
     button.addEventListener('click', () => {
       list.querySelectorAll('button').forEach((b) => {
         b.disabled = true;
