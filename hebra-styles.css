@@ -1,15 +1,22 @@
-/* especulador — chat en la columna lateral de Hebra (ESP-10).
+/* especulador — chat en la columna lateral de Hebra (ESP-10, ESP-13).
    Variables de rol del design system de Hebra (src/app.css + themes/generated):
    --paper/--panel (fondos), --callout-surface (burbuja), --ink/--body/--heading
    (texto), --muted, --accent, --accent-text (acento como texto), --on-accent
    (texto sobre --accent), --line/--soft-line, --text-selection, --text (familia),
-   --space-*, --radius-control/--radius-sm, --type-ui-*. Con fallbacks para no
-   romperse si el tema no define alguna. */
+   --space-*, --radius-control/--radius-sm/--radius-ui, --type-ui-*. Con fallbacks
+   para no romperse si el tema no define alguna.
+
+   ALTURA (ESP-13): las vistas `column` se montan con fit 'auto' (host-dispatch.ts):
+   el iframe se dimensiona AL CONTENIDO, no a la columna, y no hay API para pedir
+   'fill' ni para leer la altura del inspector desde el frame aislado. Por eso el
+   root NO usa height:100% (no resuelve con fit auto): lleva una altura de trabajo
+   explícita y los mensajes scrollean dentro, con el input siempre abajo del panel.
+   Si Hebra algún día ofrece fit 'fill' para columnas, esto pasa a height:100%. */
 
 .esp-root {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  height: 780px;
   min-height: 0;
   background: var(--paper, Canvas);
   color: var(--ink, CanvasText);
@@ -17,6 +24,9 @@
   font-size: var(--type-ui-md, 0.8125rem);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  /* El bloque exterior lleva los radios del sistema y recorta su contenido. */
+  border-radius: var(--radius-ui, 14px);
+  overflow: hidden;
 }
 
 .esp-icon {

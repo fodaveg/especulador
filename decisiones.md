@@ -174,3 +174,16 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - Hit areas de toolbar a 40px (44px con pointer:coarse); scale(0.96) on press;
   transiciones por propiedad (nunca `all`); antialiased; text-wrap: pretty.
 - Verificado con capturas Chromium a 380px en tema claro y oscuro.
+
+## ESP-13 — altura y radios del panel de columna (31 dic 2026)
+
+- **Causa (verificada en el host):** las vistas `column` se montan con fit 'auto'
+  (hebra-plugin-api/src/v2/host-dispatch.ts): el iframe se dimensiona AL CONTENIDO.
+  fit 'fill' solo existe para placement 'home'. No hay API para pedir fill en column
+  ni para leer la altura del inspector desde el frame aislado. height:100% no
+  resolvía y el panel se encogía arriba; el bloque exterior iba sin radios.
+- **Arreglo:** root con altura de trabajo explícita (780px), mensajes con scroll
+  interno e input siempre abajo del panel; border-radius var(--radius-ui) +
+  overflow hidden para las esquinas. Verificado con capturas (input abajo y radios
+  con fondo contrastado). Altura 100% real del inspector requeriría que Hebra
+  ofrezca fit 'fill' para columnas (cambio en Hebra, no en el plugin).

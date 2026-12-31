@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "especulador",
   "name": "Especulador",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "apiVersion": "^2.0.0",
   "description": "Specs de producto y técnicas con un chat que entrevista y actualiza la nota en vivo.",
   "author": "fodaveg",
@@ -35,7 +35,7 @@
   "shared": {},
   "files": {
     "hebra-main.mjs": "sha256:f8d41a9a02832916b78735c96c42b7da25f6573e95dff9ed8705350152a2b307",
-    "hebra-styles.css": "sha256:c70644130779c4f165bff8f13538a5ec7e3ae5a687ec67e1ae067c03d7aceed2"
+    "hebra-styles.css": "sha256:0a9182fe6d979cad7c6d389c98187a3bc38722828b1cc04dc48a1314c271945a"
   },
   "ageRating": "4+"
 }
