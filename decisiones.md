@@ -107,3 +107,13 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
   El `.md` se guarda en los archivos de Hebra (carpeta especificaciones) con
   `blobPut` + `fileCreate`; el SHA-256 lo calcula el host. Frontmatter con title,
   type, state: vigente, exported y source (hebra://note/<id>). Sin sync automática.
+
+## ESP-6 (31 dic 2026)
+
+- **Mermaid real:** dependencia `mermaid@11` para validar con `mermaid.parse` antes de
+  insertar (tool `insertar_mermaid`, con `reemplaza` para actualizar el primer bloque de
+  la sección) y renderizar a SVG en el panel de lectura (`securityLevel: 'strict'`).
+- **Limitación conocida:** el bundle pasa a ~7,4 MB por llevar mermaid entero. A optimizar
+  post-MVP (carga perezosa por chunks) si molesta en instalación o arranque.
+- **Refactor:** `saveBody` (concurrencia + transform) extraído de `saveSection`;
+  `upsertMermaidBlock` reutiliza `extractSection`/`replaceSection`.

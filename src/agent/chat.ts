@@ -41,6 +41,8 @@ Reglas:
   cuéntaselo a la persona con el diff y deja que ella decida.
 - Cuando la persona pida llevarse la spec o una sección al repo, usa exportar_spec
   (completa, producto o tecnica); la exportación es manual, no hay sync automática.
+- Para diagramas, usa insertar_mermaid: el código se valida antes de insertarse; si
+  vuelve un error, corrígelo y reintenta. Los diagramas se guardan como código.
 - Responde en español, breve y concreto. Si no hay spec activa, ofrece crear una.`;
 
 export interface ChatTurn {

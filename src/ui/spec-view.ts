@@ -4,6 +4,7 @@
  * textContent). Los bloques Mermaid se muestran como texto hasta ESP-6.
  */
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
+import { renderMermaidBlocks } from '../agent/mermaid';
 import { listSpecs, readSpec, type SpecSession } from '../specs/store';
 
 export interface SpecViewRefs {
@@ -95,16 +96,8 @@ export function renderMarkdownInto(el: HTMLElement, markdown: string): void {
   const flushCode = (): void => {
     if (!code) return;
     const pre = doc.createElement('pre');
-    pre.className = 'esp-code';
-    const codeEl = doc.createElement('code');
-    codeEl.textContent = code.join('\n');
-    pre.append(codeEl);
-    if (codeLang === 'mermaid') {
-      const note = doc.createElement('p');
-      note.className = 'esp-placeholder';
-      note.textContent = 'Diagrama Mermaid (su render llega en ESP-6).';
-      el.append(note);
-    }
+    pre.className = codeLang === 'mermaid' ? 'esp-code esp-mermaid' : 'esp-code';
+    pre.textContent = code.join('\n');
     el.append(pre);
     code = null;
     codeLang = '';
@@ -174,6 +167,7 @@ export async function renderActiveSpec(
   const result = await readSpec(api, session, session.activeId);
   if (result.kind === 'ok') {
     renderMarkdownInto(refs.body, result.note.body ?? '');
+    await renderMermaidBlocks(refs.body);
     return;
   }
   refs.body.replaceChildren();

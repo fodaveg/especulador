@@ -16,13 +16,16 @@
  */
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import type { ChatToolOutcome, ConversationTool } from '@fodaveg/soplo/chat';
+import { validateMermaid } from './mermaid';
 import { exportToVaultFile, type ExportScope } from '../specs/export';
 import {
   appendDecision,
   createSpec,
   extractLinkedNoteIds,
   readSpec,
+  saveBody,
   saveSection,
+  upsertMermaidBlock,
   type SaveResult,
   type SpecSession
 } from '../specs/store';
@@ -276,6 +279,50 @@ export function createSpecTools(api: HebraPluginApi, session: SpecSession): Conv
         }
         const result = await appendDecision(api, session, session.activeId, pregunta, respuesta);
         return writeOutcome(result, () => 'Decisión registrada en la sección Decisiones.');
+      }
+    },
+    {
+      def: {
+        name: 'insertar_mermaid',
+        description:
+          'Inserta un bloque ```mermaid en una sección de la spec activa (por defecto Técnico); con reemplaza=true sustituye el primer bloque mermaid existente de la sección. El código se valida con el parser de Mermaid ANTES de insertar: si no es válido no se inserta nada y se devuelve el error para corregirlo.',
+        parameters: {
+          type: 'object',
+          properties: {
+            codigo: { type: 'string', description: 'Código Mermaid del diagrama, solo el código (sin las vallas de bloque)' },
+            seccion: { type: 'string', description: 'Sección donde insertar; por defecto Técnico' },
+            reemplaza: {
+              type: 'boolean',
+              description: 'Sustituir el primer bloque mermaid existente de la sección'
+            }
+          },
+          required: ['codigo']
+        }
+      },
+      async run(input) {
+        const codigo = str(input, 'codigo');
+        if (!codigo) {
+          return { status: 'unresolved', output: 'Falta el código del diagrama.' };
+        }
+        const valid = await validateMermaid(codigo);
+        if (!valid.ok) {
+          return {
+            status: 'unresolved',
+            output: `El código Mermaid no es válido y NO se ha insertado nada: ${valid.error}. Corrige el código y vuelve a intentarlo.`
+          };
+        }
+        if (!session.activeId) {
+          return { status: 'unresolved', output: 'No hay spec activa donde insertar el diagrama.' };
+        }
+        const seccion = str(input, 'seccion') ?? 'Técnico';
+        const reemplaza = input['reemplaza'] === true;
+        const result = await saveBody(api, session, session.activeId, (body) =>
+          upsertMermaidBlock(body, seccion, codigo, reemplaza)
+        );
+        return writeOutcome(
+          result,
+          () => `Diagrama Mermaid ${reemplaza ? 'actualizado' : 'insertado'} en la sección «${seccion}».`
+        );
       }
     },
     {

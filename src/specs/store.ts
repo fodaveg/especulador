@@ -194,16 +194,16 @@ export type SaveResult =
   | { kind: 'missing' };
 
 /**
- * Escribe una sección con control de concurrencia. Si la nota cambió fuera desde la
- * última lectura del agente (`stale`) o el guardado chocó (`conflict`), no se escribe
- * nada y se devuelve el diff para que el chat avise antes de sobrescribir.
+ * Escribe el cuerpo de una nota aplicando `transform` sobre el contenido actual,
+ * con control de concurrencia: si la nota cambió fuera desde la última lectura del
+ * agente (`stale`) o el guardado chocó (`conflict`), no se escribe nada y se
+ * devuelve el diff para que el chat avise antes de sobrescribir.
  */
-export async function saveSection(
+export async function saveBody(
   api: HebraPluginApi,
   session: SpecSession,
   id: string,
-  section: string,
-  content: string
+  transform: (currentBody: string) => { body: string; found: boolean }
 ): Promise<SaveResult> {
   const note = await api.vault.noteRead(id);
   if (!note) return { kind: 'missing' };
@@ -220,20 +220,52 @@ export async function saveSection(
     return { kind: 'stale', diff: diffText(lastBody, note.body) };
   }
 
-  const replaced = replaceSection(note.body, section, content);
-  const result = await api.vault.noteSave({ id, body: replaced.body, expected: note.revision });
+  const transformed = transform(note.body);
+  const result = await api.vault.noteSave({ id, body: transformed.body, expected: note.revision });
   if (result.outcome === 'redirected') {
-    return { kind: 'conflict', diff: diffText(note.body, replaced.body) };
+    return { kind: 'conflict', diff: diffText(note.body, transformed.body) };
   }
   // El host puede guardar un cuerpo ligeramente distinto (p. ej. tareas reordenadas):
   // re-leemos para que la sesión quede con lo efectivo.
   const effective = await api.vault.noteRead(id);
   if (effective && !effective.locked && effective.body != null) {
     rememberRead(session, effective);
-    return { kind: 'saved', note: effective, found: replaced.found };
+    return { kind: 'saved', note: effective, found: transformed.found };
   }
-  rememberRead(session, { ...note, body: replaced.body, revision: result.revision });
-  return { kind: 'saved', note, found: replaced.found };
+  rememberRead(session, { ...note, body: transformed.body, revision: result.revision });
+  return { kind: 'saved', note, found: transformed.found };
+}
+
+export async function saveSection(
+  api: HebraPluginApi,
+  session: SpecSession,
+  id: string,
+  section: string,
+  content: string
+): Promise<SaveResult> {
+  return saveBody(api, session, id, (body) => replaceSection(body, section, content));
+}
+
+/** Inserta un bloque ```mermaid en una sección; con `replace`, sustituye el primero existente. */
+export function upsertMermaidBlock(
+  body: string,
+  section: string,
+  code: string,
+  replace: boolean
+): { body: string; found: boolean } {
+  const block = `\`\`\`mermaid\n${code.trim()}\n\`\`\``;
+  const current = extractSection(body, section);
+  if (current == null) {
+    return replaceSection(body, section, block);
+  }
+  const fence = /```mermaid\n[\s\S]*?```/;
+  const next =
+    replace && fence.test(current)
+      ? current.replace(fence, block)
+      : current.trim() === ''
+        ? block
+        : `${current.trimEnd()}\n\n${block}`;
+  return replaceSection(body, section, next);
 }
 
 /**

@@ -308,3 +308,18 @@
   opacity: 0.45;
   cursor: default;
 }
+
+/* ---- ESP-6: diagramas Mermaid ---- */
+.esp-mermaid-svg {
+  overflow: auto;
+  padding-block: 8px;
+}
+
+.esp-mermaid-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.esp-mermaid-error {
+  border-color: #c0392b;
+}
