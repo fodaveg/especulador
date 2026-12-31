@@ -1,0 +1,28 @@
+/* especulador — estilos de las superficies del plugin (2.x: la hoja viaja con la superficie). */
+.esp-root {
+  display: flex;
+  gap: 16px;
+  height: 100%;
+  align-items: stretch;
+}
+.esp-spec {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.esp-chat {
+  flex: 0 0 400px;
+  max-width: 420px;
+  border-inline-start: 1px solid var(--line, #091e4224);
+  padding-inline-start: 16px;
+}
+@media (max-width: 48rem) {
+  .esp-root {
+    flex-direction: column;
+  }
+  .esp-chat {
+    flex: 0 0 auto;
+    max-width: none;
+    border-inline-start: none;
+    border-top: 1px solid var(--line, #091e4224);
+  }
+}

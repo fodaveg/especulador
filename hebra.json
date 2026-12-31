@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "especulador",
+  "name": "Especulador",
+  "version": "0.1.0",
+  "apiVersion": "^2.0.0",
+  "description": "Specs de producto y técnicas con un chat que entrevista y actualiza la nota en vivo.",
+  "author": "fodaveg",
+  "repo": "fodaveg/especulador",
+  "platforms": ["macos", "ios"],
+  "main": "hebra-main.mjs",
+  "styles": "hebra-styles.css",
+  "icon": "sparkles",
+  "capabilities": {
+    "required": ["vault.read", "vault.write", "http", "secrets"],
+    "optional": ["editor", "background"]
+  },
+  "network": { "hosts": ["api.mistral.ai"] },
+  "files": {
+    "hebra-main.mjs": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "hebra-styles.css": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "ageRating": "4+"
+}

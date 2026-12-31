@@ -1,0 +1,19 @@
+{
+  "name": "especulador",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@fodaveg/soplo": "file:/Users/david/code/soplo"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "hebra-plugin-api": "file:/Users/david/code/hebra-plugin-api",
+    "typescript": "^5.6.0"
+  }
+}
