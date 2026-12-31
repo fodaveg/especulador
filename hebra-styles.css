@@ -1,8 +1,10 @@
 /* especulador — chat en la columna lateral de Hebra (ESP-10).
    Variables de rol del design system de Hebra (src/app.css + themes/generated):
-   --paper/--panel (fondos), --ink/--body/--heading (texto), --muted, --accent,
-   --accent-text, --line/--soft-line, --space-*, --radius-control/--radius-sm,
-   --type-ui-*. Con fallbacks para no romperse si el tema no define alguna. */
+   --paper/--panel (fondos), --callout-surface (burbuja), --ink/--body/--heading
+   (texto), --muted, --accent, --accent-text (acento como texto), --on-accent
+   (texto sobre --accent), --line/--soft-line, --text-selection, --text (familia),
+   --space-*, --radius-control/--radius-sm, --type-ui-*. Con fallbacks para no
+   romperse si el tema no define alguna. */
 
 .esp-root {
   display: flex;
@@ -11,7 +13,9 @@
   min-height: 0;
   background: var(--paper, Canvas);
   color: var(--ink, CanvasText);
+  font-family: var(--text, var(--ui, inherit));
   font-size: var(--type-ui-md, 0.8125rem);
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -57,19 +61,27 @@
   border: 1px solid var(--soft-line, var(--line, #0002));
   border-radius: var(--radius-control, 8px);
   cursor: pointer;
+  touch-action: manipulation;
   transition-property: transform, border-color, color, background-color;
   transition-duration: 100ms, 120ms, 120ms, 120ms;
   transition-timing-function: ease-out;
 }
 
-.esp-toolbar-button:hover {
-  border-color: var(--accent, Highlight);
-  color: var(--accent-text, var(--ink, CanvasText));
+.esp-toolbar-button:active:not(:disabled),
+.esp-button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
-.esp-toolbar-button:active,
-.esp-button:active {
-  transform: scale(0.96);
+/* Hover solo en dispositivos con puntero fino: en táctil se quedaría pegado. */
+@media (hover: hover) and (pointer: fine) {
+  .esp-toolbar-button:hover:not(:disabled),
+  .esp-button:hover:not(:disabled) {
+    border-color: var(--accent, Highlight);
+  }
+
+  .esp-toolbar-button:hover:not(:disabled) {
+    color: var(--accent-text, var(--ink, CanvasText));
+  }
 }
 
 @media (pointer: coarse) {
@@ -99,6 +111,8 @@
   flex-direction: column;
   gap: var(--space-2, 8px);
   padding: var(--space-3, 12px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--soft-line, #8888) transparent;
 }
 
 .esp-msg {
@@ -115,13 +129,13 @@
 .esp-msg-user {
   align-self: flex-end;
   background: var(--accent, Highlight);
-  color: var(--paper, HighlightText);
+  color: var(--on-accent, var(--paper, HighlightText));
   border-end-end-radius: var(--space-1, 4px);
 }
 
 .esp-msg-assistant {
   align-self: flex-start;
-  background: color-mix(in srgb, var(--ink, CanvasText) 6%, var(--paper, Canvas));
+  background: var(--callout-surface, color-mix(in srgb, var(--ink, CanvasText) 6%, var(--paper, Canvas)));
   border-end-start-radius: var(--space-1, 4px);
 }
 
@@ -129,12 +143,25 @@
 .esp-msg-tool-warn {
   align-self: stretch;
   max-width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2, 8px);
   font-size: var(--type-ui-xs, 0.6875rem);
   color: var(--muted, GrayText);
   background: color-mix(in srgb, var(--ink, CanvasText) 3%, var(--paper, Canvas));
-  border: 1px solid var(--soft-line, var(--line, #0002));
-  border-inline-start-width: 3px;
+  border-inline-start: 3px solid var(--soft-line, var(--line, #0002));
   border-radius: var(--radius-control, 8px);
+}
+
+.esp-msg-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.esp-msg-tool-ok .esp-msg-icon,
+.esp-msg-tool-warn .esp-msg-icon {
+  margin-block-start: 1px;
 }
 
 .esp-msg-tool-ok {
@@ -149,13 +176,23 @@
 .esp-msg-error {
   align-self: stretch;
   max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2, 8px);
+  row-gap: var(--space-1, 4px);
   border: 1px solid var(--danger, #c0392b);
+  border-inline-start: 3px solid var(--danger, #c0392b);
   border-radius: var(--radius-control, 8px);
   color: var(--danger-ink, var(--ink, CanvasText));
   background: var(--danger-soft, transparent);
 }
 
 .esp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1, 4px);
   min-height: 40px;
   padding-inline: var(--space-3, 12px);
   font: inherit;
@@ -165,22 +202,20 @@
   border: 1px solid var(--soft-line, var(--line, #0002));
   border-radius: var(--radius-control, 8px);
   cursor: pointer;
+  touch-action: manipulation;
   transition-property: transform, border-color, color, background-color;
   transition-duration: 100ms, 120ms, 120ms, 120ms;
   transition-timing-function: ease-out;
 }
 
-.esp-button:hover {
-  border-color: var(--accent, Highlight);
-}
-
 .esp-button:disabled {
   opacity: 0.5;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .esp-retry {
-  margin-inline-start: var(--space-2, 8px);
+  margin-inline-start: auto;
+  border-radius: var(--radius-sm, 6px);
 }
 
 .esp-chat-status {
@@ -210,11 +245,12 @@
   background: var(--panel, Canvas);
   border: 1px solid var(--soft-line, var(--line, #0002));
   border-radius: var(--radius-control, 8px);
+  caret-color: var(--accent, Highlight);
 }
 
-.esp-chat-input:focus {
-  outline: none;
-  border-color: var(--accent, Highlight);
+.esp-chat-input::placeholder {
+  color: var(--muted, GrayText);
+  opacity: 1;
 }
 
 .esp-send {
@@ -234,6 +270,7 @@
 }
 
 .esp-option {
+  justify-content: flex-start;
   text-align: start;
   min-height: 44px;
 }
@@ -244,9 +281,9 @@
   font-weight: 600;
 }
 
-.esp-option:disabled {
-  opacity: 0.45;
-  cursor: default;
+.esp-option .esp-icon {
+  width: 1.25em;
+  height: 1.25em;
 }
 
 .esp-placeholder {
@@ -258,4 +295,22 @@
 .esp-root :focus-visible {
   outline: 2px solid var(--accent, Highlight);
   outline-offset: 2px;
+}
+
+/* Selección teñida desde la paleta del tema. */
+.esp-root ::selection {
+  background: var(--text-selection, color-mix(in srgb, var(--accent, Highlight) 20%, transparent));
+}
+
+/* Movimiento reducido: fuera el scale y las transiciones, quedan los cues estáticos. */
+@media (prefers-reduced-motion: reduce) {
+  .esp-toolbar-button,
+  .esp-button {
+    transition: none;
+  }
+
+  .esp-toolbar-button:active:not(:disabled),
+  .esp-button:active:not(:disabled) {
+    transform: none;
+  }
 }
