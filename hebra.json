@@ -7,18 +7,34 @@
   "description": "Specs de producto y técnicas con un chat que entrevista y actualiza la nota en vivo.",
   "author": "fodaveg",
   "repo": "fodaveg/especulador",
-  "platforms": ["macos", "ios"],
+  "platforms": [
+    "macos",
+    "ios"
+  ],
   "main": "hebra-main.mjs",
   "styles": "hebra-styles.css",
   "icon": "sparkles",
   "capabilities": {
-    "required": ["vault.read", "vault.write", "http", "secrets"],
-    "optional": ["editor", "background"]
+    "required": [
+      "vault.read",
+      "vault.write",
+      "http",
+      "secrets"
+    ],
+    "optional": [
+      "editor",
+      "background"
+    ]
   },
-  "network": { "hosts": ["api.mistral.ai"] },
+  "network": {
+    "hosts": [
+      "api.mistral.ai"
+    ]
+  },
+  "shared": {},
   "files": {
-    "hebra-main.mjs": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
-    "hebra-styles.css": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+    "hebra-main.mjs": "sha256:408d247115e6ef1b510c84d70bdbe8bbb373f9c68c62093361972e7c9d422c74",
+    "hebra-styles.css": "sha256:18d12436ad79b591afead895dd436a5dec15a88f2c99fd0bf17a27b8be115117"
   },
   "ageRating": "4+"
 }

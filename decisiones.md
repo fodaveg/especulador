@@ -132,3 +132,16 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - **Pendiente de David (QA manual):** instalar el plugin en Hebra real y recorrer Mac e
   iPhone (no hay autoridad para instalar en su Hebra desde aquí).
 - mermaid pasa a import perezoso (no carga al arrancar ni en tests que no lo usan).
+
+## ESP-9 (31 dic 2026)
+
+- **Empaquetado:** `npm run package` (scripts/package.mjs) genera `dist-release/` con
+  hebra.json (SHA-256 reales en `files`, `shared: {}`), hebra-main.mjs y
+  hebra-styles.css, y verifica que los SHAs coinciden con los bytes. Formato de assets
+  sueltos de release, como jdex-manager.
+- **Hallazgo:** `@fodaveg/soplo` NO existe en GitHub (vive en git.dualhand.com);
+  hebra-plugin-api sí es público. Las deps `file:` se mantienen: el instalable no las
+  necesita (bundle autocontenido). Repo público construible: decisión pendiente de David.
+- **No publicado:** crear repo, tag, release, firma minisig (clave privada de David) y
+  PR al catálogo requieren su autorización. Proceso en docs/RELEASE.md; entrada de
+  catálogo preparada en docs/catalog-entry.json.

@@ -4,3 +4,4 @@ dist/
 *.log
 hebra-main.mjs
 dist-test/
+dist-release/

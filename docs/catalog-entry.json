@@ -1,0 +1,12 @@
+{
+  "id": "especulador",
+  "name": "Especulador",
+  "description": "Specs de producto y técnicas con un chat que entrevista y actualiza la nota en vivo.",
+  "author": "fodaveg",
+  "repo": "fodaveg/especulador",
+  "icon": "sparkles",
+  "platforms": ["macos", "ios"],
+  "ageRating": "4+",
+  "homepage": "https://github.com/fodaveg/especulador",
+  "issues": "https://github.com/fodaveg/especulador/issues"
+}
