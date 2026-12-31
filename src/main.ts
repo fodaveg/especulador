@@ -96,7 +96,7 @@ async function exportActiveSpec(ctx: PluginContext): Promise<void> {
   try {
     const name = await exportToVaultFile(ctx.api, read.note, 'completa');
     ctx.api.ui.notice(`Especulador: exportado «${name}» en archivos de Hebra`);
-    if (view) addMessage(view, 'tool', `✓ Exportado «${name}» (spec completa) en archivos de Hebra.`);
+    if (view) addMessage(view, 'tool-ok', `Exportado «${name}» (spec completa) en archivos de Hebra.`);
   } catch (error) {
     ctx.api.ui.notice(
       `Especulador: no se pudo exportar (${error instanceof Error ? error.message : String(error)})`
@@ -109,7 +109,7 @@ async function onOptionPicked(ctx: PluginContext, pregunta: string, texto: strin
   if (ctx.specs.activeId) {
     const result = await appendDecision(ctx.api, ctx.specs, ctx.specs.activeId, pregunta, texto);
     if (result.kind !== 'saved' && view) {
-      addMessage(view, 'tool', `⚠ No se pudo registrar la decisión en Decisiones (${result.kind}).`);
+      addMessage(view, 'tool-warn', `No se pudo registrar la decisión en Decisiones (${result.kind}).`);
     }
   }
   await runTurn(ctx, texto, 'send');
@@ -134,10 +134,10 @@ async function runTurn(ctx: PluginContext, text: string, kind: 'send' | 'retry')
         }
       }
       if (report.type === 'tool_result') {
-        const mark = report.status === 'unresolved' ? '⚠' : '✓';
-        addMessage(view, 'tool', `${mark} ${report.invocation.name}: ${report.output}`);
+        const kind = report.status === 'unresolved' ? 'tool-warn' : 'tool-ok';
+        addMessage(view, kind, `${report.invocation.name}: ${report.output}`);
       } else {
-        addMessage(view, 'tool', `⚠ ${report.invocation.name}: error (${report.code})`);
+        addMessage(view, 'tool-warn', `${report.invocation.name}: error (${report.code})`);
       }
     }
     // Si el chat creó una spec, la abrimos en el editor para verla escribirse en vivo.
@@ -205,7 +205,11 @@ export async function activate(api: HebraPluginApi): Promise<void> {
 
       const chatView = buildChatView(doc, {
         onSend: (text) => runTurn(ctx, text, 'send'),
-        onRetry: (text) => runTurn(ctx, text, 'retry')
+        onRetry: (text) => runTurn(ctx, text, 'retry'),
+        busyLabel: () => {
+          const title = ctx.toolbar?.select.selectedOptions[0]?.textContent;
+          return ctx.specs.activeId && title ? `Escribiendo en «${title}»…` : 'Pensando…';
+        }
       });
       ctx.chatView = chatView;
 

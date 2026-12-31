@@ -163,3 +163,14 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
   validación Mermaid se mantiene para la tool. specs/05 reescrita.
 - **UI:** variables de rol nativas de Hebra (--paper/--ink/--muted/--accent/--line/
   --space-*/--radius-control/--type-ui-*) en lugar de Canvas/CanvasText genéricos.
+
+## ESP-11 — pulido de UI con gradientdeck + make-interfaces-feel-better (31 dic 2026)
+
+- Modo Operate sobre el design system de Hebra (Extend): se heredan tokens, no se
+  inventa dirección. Firma del producto: la spec activa visible y «Escribiendo en…».
+- Iconos Unicode («+», «↓», «✓», «⚠») sustituidos por SVG inline de Lucide con
+  currentColor; el estado de las tools va por borde de color + texto (el texto ya
+  dice qué pasó; el color no es el único canal).
+- Hit areas de toolbar a 40px (44px con pointer:coarse); scale(0.96) on press;
+  transiciones por propiedad (nunca `all`); antialiased; text-wrap: pretty.
+- Verificado con capturas Chromium a 380px en tema claro y oscuro.

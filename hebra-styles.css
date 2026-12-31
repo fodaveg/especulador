@@ -12,6 +12,13 @@
   background: var(--paper, Canvas);
   color: var(--ink, CanvasText);
   font-size: var(--type-ui-md, 0.8125rem);
+  -webkit-font-smoothing: antialiased;
+}
+
+.esp-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
 }
 
 /* ---- Barra de spec activa ---- */
@@ -26,7 +33,7 @@
 .esp-toolbar-select {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 32px;
+  min-height: 40px;
   font: inherit;
   font-size: var(--type-ui-sm, 0.75rem);
   color: var(--ink, CanvasText);
@@ -39,21 +46,41 @@
 
 .esp-toolbar-button {
   flex: 0 0 auto;
-  min-width: 32px;
-  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
   font: inherit;
-  font-size: var(--type-ui-lg, 0.9375rem);
-  line-height: 1;
   color: var(--ink, CanvasText);
   background: var(--panel, Canvas);
   border: 1px solid var(--soft-line, var(--line, #0002));
   border-radius: var(--radius-control, 8px);
   cursor: pointer;
+  transition-property: transform, border-color, color, background-color;
+  transition-duration: 100ms, 120ms, 120ms, 120ms;
+  transition-timing-function: ease-out;
 }
 
 .esp-toolbar-button:hover {
   border-color: var(--accent, Highlight);
   color: var(--accent-text, var(--ink, CanvasText));
+}
+
+.esp-toolbar-button:active,
+.esp-button:active {
+  transform: scale(0.96);
+}
+
+@media (pointer: coarse) {
+  .esp-toolbar-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .esp-toolbar-select {
+    min-height: 44px;
+  }
 }
 
 /* ---- Chat ---- */
@@ -80,6 +107,7 @@
   border-radius: var(--radius-control, 8px);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
   line-height: 1.55;
   font-size: var(--type-ui-md, 0.8125rem);
 }
@@ -97,13 +125,25 @@
   border-end-start-radius: var(--space-1, 4px);
 }
 
-.esp-msg-tool {
+.esp-msg-tool-ok,
+.esp-msg-tool-warn {
   align-self: stretch;
   max-width: 100%;
   font-size: var(--type-ui-xs, 0.6875rem);
   color: var(--muted, GrayText);
-  border: 1px dashed var(--soft-line, var(--line, #0002));
+  background: color-mix(in srgb, var(--ink, CanvasText) 3%, var(--paper, Canvas));
+  border: 1px solid var(--soft-line, var(--line, #0002));
+  border-inline-start-width: 3px;
   border-radius: var(--radius-control, 8px);
+}
+
+.esp-msg-tool-ok {
+  border-inline-start-color: var(--accent, Highlight);
+}
+
+.esp-msg-tool-warn {
+  border-inline-start-color: var(--warning, var(--danger, #c0392b));
+  color: var(--warning-ink, var(--muted, GrayText));
 }
 
 .esp-msg-error {
@@ -116,7 +156,7 @@
 }
 
 .esp-button {
-  min-height: 32px;
+  min-height: 40px;
   padding-inline: var(--space-3, 12px);
   font: inherit;
   font-size: var(--type-ui-sm, 0.75rem);
@@ -125,6 +165,9 @@
   border: 1px solid var(--soft-line, var(--line, #0002));
   border-radius: var(--radius-control, 8px);
   cursor: pointer;
+  transition-property: transform, border-color, color, background-color;
+  transition-duration: 100ms, 120ms, 120ms, 120ms;
+  transition-timing-function: ease-out;
 }
 
 .esp-button:hover {

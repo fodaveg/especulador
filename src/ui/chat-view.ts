@@ -10,13 +10,15 @@ export interface ChatViewRefs {
   readonly status: HTMLElement;
 }
 
-export type MessageKind = 'user' | 'assistant' | 'tool' | 'error';
+export type MessageKind = 'user' | 'assistant' | 'tool-ok' | 'tool-warn' | 'error';
 
 export function buildChatView(
   doc: Document,
   handlers: {
     onSend(text: string): Promise<void>;
     onRetry(text: string): Promise<void>;
+    /** Texto de estado mientras el turno corre (p. ej. «Escribiendo en «X»…»). */
+    busyLabel?: () => string;
   }
 ): ChatViewRefs {
   const root = doc.createElement('div');
@@ -55,7 +57,7 @@ export function buildChatView(
     input.value = '';
     input.disabled = true;
     sendButton.disabled = true;
-    status.textContent = 'Pensando…';
+    status.textContent = handlers.busyLabel?.() ?? 'Pensando…';
     addMessage(refs, 'user', text);
     try {
       await handlers.onSend(text);
