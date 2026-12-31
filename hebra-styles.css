@@ -1,28 +1,129 @@
 /* especulador — estilos de las superficies del plugin (2.x: la hoja viaja con la superficie). */
+
 .esp-root {
+  position: relative;
   display: flex;
   gap: 16px;
   height: 100%;
   align-items: stretch;
+  background: Canvas;
+  color: CanvasText;
+  color-scheme: light dark;
 }
+
 .esp-spec {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
+
+.esp-spec-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.esp-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.esp-panel-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.esp-placeholder {
+  opacity: 0.65;
+  max-width: 46ch;
+  line-height: 1.5;
+}
+
+/* Chat como columna derecha plegable (Mac y pantallas anchas). */
 .esp-chat {
   flex: 0 0 400px;
   max-width: 420px;
+  display: flex;
+  flex-direction: column;
   border-inline-start: 1px solid var(--line, #091e4224);
   padding-inline-start: 16px;
 }
-@media (max-width: 48rem) {
+
+.esp-chat-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.esp-icon-button,
+.esp-chat-open {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--line, #091e4224);
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+  cursor: pointer;
+}
+
+.esp-chat-open {
+  display: none;
+  position: fixed;
+  inset-block-end: 16px;
+  inset-inline-end: 16px;
+  padding-inline: 16px;
+  box-shadow: 0 2px 12px #0003;
+}
+
+.esp-chat-collapsed .esp-chat {
+  display: none;
+}
+
+.esp-chat-collapsed .esp-chat-open {
+  display: block;
+}
+
+/* iPhone/iPad y ventana estrecha: el chat es una hoja sobre el documento.
+   `fixed` se ancla al viewport del marco (la vista), sin depender de las alturas
+   de los ancestors; en ancho, el botón flotante va absoluto dentro de .esp-root. */
+@media (max-width: 54rem) {
   .esp-root {
     flex-direction: column;
   }
+
   .esp-chat {
-    flex: 0 0 auto;
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
     max-width: none;
+    max-height: 75%;
+    flex-basis: auto;
     border-inline-start: none;
-    border-top: 1px solid var(--line, #091e4224);
+    border-block-start: 1px solid var(--line, #091e4224);
+    border-radius: 16px 16px 0 0;
+    padding: 8px 16px 16px;
+    background: Canvas;
+    box-shadow: 0 -4px 24px #0003;
+  }
+
+  .esp-chat-collapsed .esp-chat {
+    display: none;
+  }
+}
+
+/* Foco visible al navegar con teclado; animaciones discretas e interruptibles. */
+.esp-root :focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .esp-chat {
+    transition: box-shadow 120ms ease-out;
   }
 }
