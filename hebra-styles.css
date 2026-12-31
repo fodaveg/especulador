@@ -1,201 +1,66 @@
-/* especulador — estilos de las superficies del plugin (2.x: la hoja viaja con la superficie). */
+/* especulador — chat en la columna lateral de Hebra (ESP-10).
+   Variables de rol del design system de Hebra (src/app.css + themes/generated):
+   --paper/--panel (fondos), --ink/--body/--heading (texto), --muted, --accent,
+   --accent-text, --line/--soft-line, --space-*, --radius-control/--radius-sm,
+   --type-ui-*. Con fallbacks para no romperse si el tema no define alguna. */
 
 .esp-root {
-  position: relative;
-  display: flex;
-  gap: 16px;
-  height: 100%;
-  align-items: stretch;
-  background: Canvas;
-  color: CanvasText;
-  color-scheme: light dark;
-}
-
-.esp-spec {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.esp-spec-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
-
-.esp-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-}
-
-.esp-panel-title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.esp-placeholder {
-  opacity: 0.65;
-  max-width: 46ch;
-  line-height: 1.5;
-}
-
-/* Chat como columna derecha plegable (Mac y pantallas anchas). */
-.esp-chat {
-  flex: 0 0 400px;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
-  border-inline-start: 1px solid var(--line, #091e4224);
-  padding-inline-start: 16px;
-}
-
-.esp-chat-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
-}
-
-.esp-icon-button,
-.esp-chat-open {
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--line, #091e4224);
-  border-radius: 8px;
-  background: Canvas;
-  color: CanvasText;
-  cursor: pointer;
-}
-
-.esp-chat-open {
-  display: none;
-  position: fixed;
-  inset-block-end: 16px;
-  inset-inline-end: 16px;
-  padding-inline: 16px;
-  box-shadow: 0 2px 12px #0003;
-}
-
-.esp-chat-collapsed .esp-chat {
-  display: none;
-}
-
-.esp-chat-collapsed .esp-chat-open {
-  display: block;
-}
-
-/* iPhone/iPad y ventana estrecha: el chat es una hoja sobre el documento.
-   `fixed` se ancla al viewport del marco (la vista), sin depender de las alturas
-   de los ancestors; en ancho, el botón flotante va absoluto dentro de .esp-root. */
-@media (max-width: 54rem) {
-  .esp-root {
-    flex-direction: column;
-  }
-
-  .esp-chat {
-    position: fixed;
-    inset-inline: 0;
-    inset-block-end: 0;
-    max-width: none;
-    max-height: 75%;
-    flex-basis: auto;
-    border-inline-start: none;
-    border-block-start: 1px solid var(--line, #091e4224);
-    border-radius: 16px 16px 0 0;
-    padding: 8px 16px 16px;
-    background: Canvas;
-    box-shadow: 0 -4px 24px #0003;
-  }
-
-  .esp-chat-collapsed .esp-chat {
-    display: none;
-  }
-}
-
-/* Foco visible al navegar con teclado; animaciones discretas e interruptibles. */
-.esp-root :focus-visible {
-  outline: 2px solid Highlight;
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .esp-chat {
-    transition: box-shadow 120ms ease-out;
-  }
-}
-
-/* ---- ESP-4: vista de la spec ---- */
-.esp-spec-view {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  background: var(--paper, Canvas);
+  color: var(--ink, CanvasText);
+  font-size: var(--type-ui-md, 0.8125rem);
 }
 
-.esp-spec-toolbar {
+/* ---- Barra de spec activa ---- */
+.esp-toolbar {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2, 8px);
   align-items: center;
-  padding-block-end: 8px;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-block-end: 1px solid var(--soft-line, var(--line, #0002));
 }
 
-.esp-spec-select {
+.esp-toolbar-select {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 44px;
+  min-height: 32px;
   font: inherit;
-  background: Canvas;
-  color: CanvasText;
-  border: 1px solid var(--line, #091e4224);
-  border-radius: 8px;
-  padding-inline: 8px;
+  font-size: var(--type-ui-sm, 0.75rem);
+  color: var(--ink, CanvasText);
+  background: var(--panel, Canvas);
+  border: 1px solid var(--soft-line, var(--line, #0002));
+  border-radius: var(--radius-control, 8px);
+  padding-inline: var(--space-2, 8px);
+  text-overflow: ellipsis;
 }
 
-.esp-button {
-  min-height: 44px;
-  padding-inline: 16px;
-  border: 1px solid var(--line, #091e4224);
-  border-radius: 8px;
-  background: Canvas;
-  color: CanvasText;
+.esp-toolbar-button {
+  flex: 0 0 auto;
+  min-width: 32px;
+  min-height: 32px;
   font: inherit;
+  font-size: var(--type-ui-lg, 0.9375rem);
+  line-height: 1;
+  color: var(--ink, CanvasText);
+  background: var(--panel, Canvas);
+  border: 1px solid var(--soft-line, var(--line, #0002));
+  border-radius: var(--radius-control, 8px);
   cursor: pointer;
 }
 
-.esp-button:disabled {
-  opacity: 0.5;
-  cursor: default;
+.esp-toolbar-button:hover {
+  border-color: var(--accent, Highlight);
+  color: var(--accent-text, var(--ink, CanvasText));
 }
 
-.esp-markdown {
-  padding-block: 8px;
-  line-height: 1.6;
-}
-
-.esp-markdown h2,
-.esp-markdown h3,
-.esp-markdown h4 {
-  margin-block: 1em 0.4em;
-  line-height: 1.3;
-}
-
-.esp-markdown pre.esp-code {
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid var(--line, #091e4224);
-  border-radius: 8px;
-  font-size: 0.85em;
-}
-
-/* ---- ESP-4: vista del chat ---- */
+/* ---- Chat ---- */
 .esp-chat-view {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1 1 auto;
   min-height: 0;
 }
 
@@ -205,64 +70,89 @@
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-block: 8px;
+  gap: var(--space-2, 8px);
+  padding: var(--space-3, 12px);
 }
 
 .esp-msg {
   max-width: 92%;
-  padding: 8px 12px;
-  border-radius: 12px;
+  padding: var(--space-2, 8px) var(--space-3, 12px);
+  border-radius: var(--radius-control, 8px);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  line-height: 1.5;
-  font-size: 0.95em;
+  line-height: 1.55;
+  font-size: var(--type-ui-md, 0.8125rem);
 }
 
 .esp-msg-user {
   align-self: flex-end;
-  background: Highlight;
-  color: HighlightText;
-  border-end-end-radius: 4px;
+  background: var(--accent, Highlight);
+  color: var(--paper, HighlightText);
+  border-end-end-radius: var(--space-1, 4px);
 }
 
 .esp-msg-assistant {
   align-self: flex-start;
-  background: color-mix(in srgb, CanvasText 7%, Canvas);
-  border-end-start-radius: 4px;
+  background: color-mix(in srgb, var(--ink, CanvasText) 6%, var(--paper, Canvas));
+  border-end-start-radius: var(--space-1, 4px);
 }
 
 .esp-msg-tool {
-  align-self: flex-start;
-  font-size: 0.82em;
-  opacity: 0.85;
-  border: 1px dashed var(--line, #091e4224);
-  border-radius: 8px;
+  align-self: stretch;
   max-width: 100%;
+  font-size: var(--type-ui-xs, 0.6875rem);
+  color: var(--muted, GrayText);
+  border: 1px dashed var(--soft-line, var(--line, #0002));
+  border-radius: var(--radius-control, 8px);
 }
 
 .esp-msg-error {
   align-self: stretch;
   max-width: 100%;
-  border: 1px solid #c0392b;
-  border-radius: 8px;
+  border: 1px solid var(--danger, #c0392b);
+  border-radius: var(--radius-control, 8px);
+  color: var(--danger-ink, var(--ink, CanvasText));
+  background: var(--danger-soft, transparent);
+}
+
+.esp-button {
+  min-height: 32px;
+  padding-inline: var(--space-3, 12px);
+  font: inherit;
+  font-size: var(--type-ui-sm, 0.75rem);
+  color: var(--ink, CanvasText);
+  background: var(--panel, Canvas);
+  border: 1px solid var(--soft-line, var(--line, #0002));
+  border-radius: var(--radius-control, 8px);
+  cursor: pointer;
+}
+
+.esp-button:hover {
+  border-color: var(--accent, Highlight);
+}
+
+.esp-button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .esp-retry {
-  margin-inline-start: 8px;
+  margin-inline-start: var(--space-2, 8px);
 }
 
 .esp-chat-status {
   min-height: 1.2em;
-  font-size: 0.8em;
-  opacity: 0.7;
+  padding-inline: var(--space-3, 12px);
+  font-size: var(--type-ui-xs, 0.6875rem);
+  color: var(--muted, GrayText);
 }
 
 .esp-chat-form {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2, 8px);
   align-items: flex-end;
-  padding-block-start: 8px;
+  padding: var(--space-2, 8px) var(--space-3, 12px) var(--space-3, 12px);
+  border-block-start: 1px solid var(--soft-line, var(--line, #0002));
 }
 
 .esp-chat-input {
@@ -270,28 +160,34 @@
   min-width: 0;
   resize: none;
   font: inherit;
-  line-height: 1.4;
-  padding: 8px;
-  border: 1px solid var(--line, #091e4224);
-  border-radius: 8px;
-  background: Canvas;
-  color: CanvasText;
+  font-size: var(--type-ui-field-touch, 1rem);
+  line-height: 1.45;
+  padding: var(--space-2, 8px);
+  color: var(--ink, CanvasText);
+  background: var(--panel, Canvas);
+  border: 1px solid var(--soft-line, var(--line, #0002));
+  border-radius: var(--radius-control, 8px);
+}
+
+.esp-chat-input:focus {
+  outline: none;
+  border-color: var(--accent, Highlight);
 }
 
 .esp-send {
   flex: 0 0 auto;
 }
 
-/* ---- ESP-5: preguntas con opciones pinchables ---- */
+/* ---- Preguntas con opciones pinchables ---- */
 .esp-options p {
-  margin-block: 0 8px;
+  margin-block: 0 var(--space-2, 8px);
 }
 
 .esp-options-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-block-end: 8px;
+  gap: var(--space-2, 8px);
+  margin-block-end: var(--space-2, 8px);
 }
 
 .esp-option {
@@ -300,7 +196,8 @@
 }
 
 .esp-option-recommended {
-  border-color: Highlight;
+  border-color: var(--accent, Highlight);
+  color: var(--accent-text, var(--ink, CanvasText));
   font-weight: 600;
 }
 
@@ -309,17 +206,13 @@
   cursor: default;
 }
 
-/* ---- ESP-6: diagramas Mermaid ---- */
-.esp-mermaid-svg {
-  overflow: auto;
-  padding-block: 8px;
+.esp-placeholder {
+  color: var(--muted, GrayText);
+  font-size: var(--type-ui-sm, 0.75rem);
 }
 
-.esp-mermaid-svg svg {
-  max-width: 100%;
-  height: auto;
-}
-
-.esp-mermaid-error {
-  border-color: #c0392b;
+/* Foco visible al navegar con teclado. */
+.esp-root :focus-visible {
+  outline: 2px solid var(--accent, Highlight);
+  outline-offset: 2px;
 }

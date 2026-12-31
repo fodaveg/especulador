@@ -145,3 +145,21 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - **No publicado:** crear repo, tag, release, firma minisig (clave privada de David) y
   PR al catálogo requieren su autorización. Proceso en docs/RELEASE.md; entrada de
   catálogo preparada en docs/catalog-entry.json.
+
+## ESP-10 — rediseño de superficie tras QA real (31 dic 2026)
+
+- **Fallo:** la vista `placement:'main'` monta el contenido solo en la columna del
+  editor y deja la lista de secciones en la 2; el layout de dos columnas quedó roto
+  (breakpoint de 864px siempre en modo «narrow»). Causa: se verificó con HTML a
+  1440px que no representa al host real y no se contrastó el layout con David antes
+  de implementar (las specs escritas no recogían su especificación).
+- **Decisión de David:** chat en la sidebar derecha que ya existe (`placement:
+  'column'`, patrón jdex-manager) y la spec como nota normal en el editor.
+- **Cambios:** vista main eliminada; `especulador-chat` en column con toolbar
+  (selector de spec, + nueva, ↓ exportar) y chat; `workspace` añadida a capabilities;
+  nueva spec se abre con `workspace.openNote`; la spec activa sigue a la nota activa
+  del editor cuando está en `especificaciones` (resolveActiveSpecId); el render
+  Markdown y el render Mermaid salen del plugin (los hace el core en la nota); la
+  validación Mermaid se mantiene para la tool. specs/05 reescrita.
+- **UI:** variables de rol nativas de Hebra (--paper/--ink/--muted/--accent/--line/
+  --space-*/--radius-control/--type-ui-*) en lugar de Canvas/CanvasText genéricos.

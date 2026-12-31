@@ -1,34 +1,53 @@
 # Capacidad: layout de la vista
 
-Distribución de la vista principal del plugin.
+**Vigente desde ESP-10 (31 dic 2026, decisión de David tras QA real).** Sustituye al
+layout anterior de «spec y chat dentro de una vista main del plugin», que no seguía la
+especificación de David y rompía la experiencia de Hebra.
 
-### Requirement: spec a la izquierda, chat a la derecha plegable
+Distribución real de especulador en Hebra:
 
-La vista principal (`ui.view.main`) muestra la spec a la **izquierda** con el ancho principal
-y el chat a la **derecha** en un panel de ~380–420 px **plegable**.
+### Requirement: el chat vive en la sidebar derecha de Hebra
 
-#### Scenario: plegar el chat
+El chat se registra con `placement: 'column'` (la columna lateral que ya existe en
+Hebra, el mismo patrón que jdex-manager). No hay vista `main` propia ni panel de spec
+dentro del plugin.
 
-Dado el chat abierto, cuando la persona lo pliega, entonces la spec ocupa todo el ancho
-disponible y el chat queda como botón para reabrirlo.
+#### Scenario: abrir el chat
 
-### Requirement: iPhone/iPad sin dos columnas apretadas
+Dado Hebra abierto, cuando David activa la vista «Especulador» de la columna lateral,
+entonces ve la barra de spec activa y el chat, con los estilos nativos de Hebra.
 
-En iPhone y iPad no hay dos columnas lado a lado: la spec va primero y el chat se abre como
-hoja o pestaña.
+### Requirement: la spec es una nota normal en el editor
 
-#### Scenario: iPhone
+La spec vive como nota Markdown en la carpeta `especificaciones` y se abre en el
+editor con `workspace.openNote`. El chat la actualiza con `vault.write`; Hebra la
+repinta sola cuando el editor está ocioso (`reloadIfIdle`) y no la pisa si David la
+está editando a mano (el control de concurrencia avisa con diff).
 
-Dado la vista en iPhone, cuando la persona quiere hablar con el chat, entonces este se abre
-como hoja sobre la spec, sin comprimir el documento.
+#### Scenario: spec en vivo
+
+Dado una spec abierta en el editor, cuando el chat escribe una sección, entonces la
+nota se actualiza en el editor sin que David tenga que recargar.
+
+### Requirement: la spec activa sigue a la nota abierta
+
+Cuando la nota activa del editor está en `especificaciones`, esa es la spec activa
+del chat (`workspace.onActiveNoteChange`). Si David abre otra cosa, se mantiene la
+última spec activa para no perder el hilo.
+
+#### Scenario: cambiar de nota
+
+Dado una spec activa, cuando David abre otra spec de la carpeta en el editor, entonces
+el chat pasa a trabajar sobre esa spec.
 
 ### Requirement: detalles de interface cuidables
 
-Foco visible, hit area de 44 px en táctil, números tabulares en cifras que cambian, tema
-claro y oscuro del sistema, y animaciones interruptibles y discretas (nada de motion como
-único feedback).
+Foco visible, hit area de 44 px en táctil, números tabulares en cifras que cambian,
+tema claro y oscuro del sistema (variables de rol de Hebra: `--paper`, `--ink`,
+`--muted`, `--accent`, `--line`, `--space-*`, `--radius-*`, `--type-ui-*`), y
+animaciones interruptibles y discretas.
 
 #### Scenario: teclado y táctil
 
-Dado un control pequeño en iPad, cuando se usa con el dedo, entonces su área de pulsación es
-de al menos 44×44 px y el foco se ve al navegar con teclado en Mac.
+Dado un control pequeño en iPad, cuando se usa con el dedo, entonces su área de
+pulsación es de al menos 44×44 px y el foco se ve al navegar con teclado en Mac.
