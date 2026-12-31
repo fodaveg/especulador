@@ -33,6 +33,7 @@ import { resolveActiveSpecId } from './specs/active';
 import { exportToVaultFile } from './specs/export';
 import { buildSpecToolbar, refreshSpecList, type SpecToolbarRefs } from './ui/spec-toolbar';
 import { addMessage, addOptionsMessage, buildChatView, setStatus, type ChatViewRefs } from './ui/chat-view';
+import { apiVersionAtLeast } from './version';
 
 let motorPromise: Promise<Motor> | null = null;
 
@@ -182,15 +183,22 @@ export async function activate(api: HebraPluginApi): Promise<void> {
     run: () => exportActiveSpec(ctx)
   });
 
+  // API 2.6.0 (ESP-14): con un anfitrión que implementa fit 'fill', el marco ocupa
+  // todo el alto del hueco del inspector y el root va con height:100%. Con uno
+  // anterior el campo se ignoraría y height:100% no resolvería (fit auto mide el
+  // contenido), así que entonces no se pide fill y el root cae a la altura de
+  // trabajo de ESP-13. La 0.1.5 funciona en ambas.
+  const fill = apiVersionAtLeast(api.apiVersion, 2, 6);
   api.ui.registerView({
     id: 'especulador-chat',
     title: 'Especulador',
     icon: 'sparkles',
     placement: 'column',
+    ...(fill ? { fit: 'fill' as const } : {}),
     mount(el) {
       const doc = el.ownerDocument;
       const root = doc.createElement('div');
-      root.className = 'esp-root';
+      root.className = fill ? 'esp-root esp-fill' : 'esp-root';
 
       const toolbar = buildSpecToolbar(doc);
       ctx.toolbar = toolbar;

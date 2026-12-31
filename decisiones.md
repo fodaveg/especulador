@@ -187,3 +187,30 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
   overflow hidden para las esquinas. Verificado con capturas (input abajo y radios
   con fondo contrastado). Altura 100% real del inspector requeriría que Hebra
   ofrezca fit 'fill' para columnas (cambio en Hebra, no en el plugin).
+
+## ESP-14 — fit 'fill' real: cambio en Hebra (API 2.6.0) + plugin adaptativo (31 dic 2026)
+
+- **Decisión de David:** «cambialo» sobre la oferta de cambiar Hebra para ofrecer
+  fit 'fill' en columnas (la altura 100% real no era posible solo en el plugin).
+- **Hebra (rama vibe/esp14-fit-fill, commit 870465859):** campo opcional `fit` en
+  PluginViewDefinition ('auto' por defecto, 'fill' opt-in, solo column/dialog).
+  Cadena: tipo → wire (protocol.ts) → validación y envío (frame-api.ts) → espec de
+  superficie y propagación al registro (host-dispatch.ts) → RegisteredModuleView.fit
+  (host-ui.ts) → ContextModuleTab.fit (LibraryApp) → data-fit + CSS en
+  LibraryContextPanel (tabpanel height:100%, module-el flex:1; la cadena de alturas
+  es definida: .lv1-context 100% → cuerpo flex:1 → tabpanel → el → marco 100%).
+  En el diálogo (ModuleViewSlot) la altura ya era definida (grid 1fr): sin CSS nuevo.
+  Versión 2.5.1 → 2.6.0 (version.ts, PLUGIN_API_VERSION, package.json,
+  plugins-origins-config.mjs, boot.js regenerado). Test nuevo frame-view-fit.test.ts
+  (3 casos end-to-end con frame-api + dispatcher + registro reales); 1840 tests en
+  verde y svelte-check limpio. API 2.6.0 publicada al repo público con
+  plugin-api-publish.mjs (rama vibe/api-2.6.0, commit 79e84c1).
+- **Plugin (0.1.5):** adaptativo en runtime con apiVersionAtLeast(api.apiVersion, 2, 6)
+  (src/version.ts, con test): anfitrión >= 2.6.0 → registerView con fit 'fill' y root
+  con clase esp-fill (height:100%); anfitrión anterior → no se pide fill y el root
+  cae a la altura de trabajo de ESP-13 (780px). Así la 0.1.5 no queda rota en una
+  Hebra vieja ni exige versión mínima en el manifiesto.
+- **Lección ESP-13 (aprender de ella):** el apaño de 780px fijos se verificó solo
+  contra un preview estático y en ventanas bajas recortaba el input (QA real de
+  David). Desde entonces: verificar la cadena CSS completa a alturas corta y larga,
+  no solo el componente aislado.
