@@ -1,0 +1,74 @@
+# especulador — decisiones y huecos (31 dic 2026)
+
+Plugin de Hebra (API 2.x) con chat que entrevista y actualiza specs en vivo.
+Carpeta del proyecto: `/Users/david/code/especulador`.
+
+## Decidido por David (31 dic 2026)
+
+- **Layout:** spec a la IZQUIERDA con el ancho principal; **chat a la DERECHA**, panel de
+  ~380–420 px **plegable**. En iPhone/iPad: documento primero y chat como hoja o pestaña.
+- **Integración:** plugin de Hebra contra `hebra-plugin-api` **2.x** (aislado en marco;
+  plantilla en `hebra-plugin-api/template`; spec en `docs/SPEC-PLUGINS-EXTERNOS.md`).
+- **La spec vive en Hebra** como nota Markdown; el plugin escribe con `vault.write`
+  (notas protegidas: `note-locked`).
+- **Diagramas:** Mermaid, ya en el core de Hebra; el plugin escribe bloques `mermaid`.
+- **Motor del chat:** `@fodaveg/soplo` 6.6.0 como lógica, transporte inyectable
+  (`options.fetch`, `src/http/transport.ts:91`) envolviendo `api.http.request`; sin streaming,
+  `streamingFromComplete` (`src/chat/from-complete.ts`).
+- **API key:** capacidad `secrets` de Hebra; hosts en `network.hosts`.
+- **1. UI del chat:** nueva en la superficie del plugin (Soplo no tiene UI); no se extrae la
+  de Lumbre/Palique en el MVP.
+- **2. Privacidad:** API Mistral externa con `secrets`; lo local (`tcp`/servidor) para después.
+- **3. Alcance:** specs de **producto Y técnicas**.
+- **4. Concurrencia:** el chat detecta ediciones externas y **avisa antes de sobrescribir**;
+  versiones de Hebra como red.
+- **5. Criterio MVP:** crear una spec desde cero conversando, con ≥2 Mermaid y 3 decisiones
+  pinchables, y editarla a mano después sin que el chat la rompa.
+- **6. Plataformas del MVP:** **macOS + iPhone/iPad primero; web después** (en web `http` va
+  por un relé limitado a hosts exactos de `network.hosts`). Confirmado por David.
+- **7. Usuarios:** el plugin es **para cada cuenta de usuario** (cada instalación de Hebra con
+  su vault y sus specs). No hay colaboración en vivo entre usuarios en el MVP. Aclarado por
+  David: no se refiere a varios usuarios en el mismo PC.
+- **8. Estructura de docs:** **varios docs por capacidad**, respetando **OpenSpec**: spec por
+  capacidad con `Requirement`/`Scenario` (comportamiento observable), y cada cambio con
+  `proposal` + deltas + `design.md` + `tasks.md`. En Hebra: una nota por capacidad enlazadas
+  desde una nota índice, con `spec-keeper` (vigente/historial). Condición de David: «mientras
+  se respete OpenSpec».
+
+## Defaults fijados por el agente (escritos en la spec, salvo objeción)
+
+- Tools del chat cerradas en el MVP: leer spec activa y notas enlazadas, crear spec, reescribir
+  sección, insertar Mermaid, proponer cambio (`prepared`), preguntar con opciones, exportar.
+- Contexto del agente: spec activa + notas enlazadas, no todo el vault.
+- Tope de gasto configurable (Soplo ya trae `spend-cap` / `usage-meter`).
+- Versión de Hebra antes de cada escritura del chat.
+- Listas de requisitos justificadas en specs: cada requisito es objeto de trabajo.
+- Instalación por URL de GitHub; entrada en el catálogo `hebra-plugins` cuando esté estable.
+- Tests con `createFakePluginApiV2`; dependencia de Soplo por GitHub (como `hebra-plugin-api`).
+
+## Integraciones con Fragua/Lumbre: decididas (31 dic)
+
+- David: «no creo que sea necesario. la idea es solo hacer la spec». **Fuera del MVP** y no
+  se retomarán salvo que él lo pida.
+
+## Spec definitiva escrita (31 dic)
+
+- `specs/`: `00-vision` + capacidades 01–07 (chat, edición, preguntas, Mermaid, layout,
+  exportación, arquitectura técnica), con `Requirement`/`Scenario` al estilo OpenSpec.
+- `changes/mvp/`: `proposal.md`, `design.md`, `tasks.md` (T1–T9).
+
+## Huecos técnicos abiertos (menores)
+
+- Streaming real del chat: `http` de Hebra es request/response; sin token a token en el MVP.
+- Permisos por carpeta: `vault.write` es por capacidad; verificar en §8 de
+  `SPEC-PLUGINS-EXTERNOS.md` si se puede limitar a `especificaciones/`.
+
+## Alta de proyecto (31 dic 2026)
+
+- **Hebra/JDex:** ID **21.37 Especulador** (categoría 21 Productos de software propios). Nota
+  en el JDex y carpeta creadas; descripción, «Dónde vive» y «Relacionado» rellenos.
+- **Fragua:** proyecto `especulador` (prefix **ESP**, repo previsto `fodaveg/especulador`,
+  realm personal, **parent hebra**), con notas del proyecto. David de Responsable.
+- **Tareas del MVP creadas:** **ESP-1–ESP-9** (T1–T9 de `changes/mvp/tasks.md`), en backlog,
+  con acceptance derivada de las specs y estimaciones IA/persona/conjunta (proyecto nuevo:
+  estimadas sin ajustar por desviación; aiOversightPercent 10).
