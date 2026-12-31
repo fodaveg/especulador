@@ -16,7 +16,7 @@ import { listSpecs, type SpecSession } from '../specs/store';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Icono Lucide inline: paths con stroke currentColor, sin relleno. */
-function lucideIcon(doc: Document, paths: readonly string[]): SVGSVGElement {
+export function lucideIcon(doc: Document, paths: readonly string[]): SVGSVGElement {
   const svg = doc.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('fill', 'none');
