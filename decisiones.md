@@ -117,3 +117,18 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
   post-MVP (carga perezosa por chunks) si molesta en instalación o arranque.
 - **Refactor:** `saveBody` (concurrencia + transform) extraído de `saveSection`;
   `upsertMermaidBlock` reutiliza `extractSection`/`replaceSection`.
+
+## ESP-8 (31 dic 2026)
+
+- **Tests:** 28 tests con `node --test` sobre `createFakePluginApiV2`
+  (`hebra-plugin-api/v2/testing`): store (concurrencia stale/locked/redirected con
+  `host.touchNote` y stubs), tools (incl. opciones y enlaces con UUIDs), exportación
+  (stub de blobPut/fileCreate, que el host falso no implementa), ChatSession con modelo
+  guionizado (historial, specTouched, reintento sin duplicar) y hebra-fetch (hosts
+  declarados, abort). `npm test` compila con esbuild a `dist-test/` y ejecuta.
+- **Limitaciones de los tests:** el fake v2 no ofrece superficies (ui.registerView) ni
+  blobPut/fileCreate; el montaje de la vista se verificó en Chromium real y queda QA
+  manual en Hebra. `insertar_mermaid` se verificó en Chromium (mermaid needs DOM), no en Node.
+- **Pendiente de David (QA manual):** instalar el plugin en Hebra real y recorrer Mac e
+  iPhone (no hay autoridad para instalar en su Hebra desde aquí).
+- mermaid pasa a import perezoso (no carga al arrancar ni en tests que no lo usan).

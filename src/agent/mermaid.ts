@@ -8,21 +8,29 @@
  *   renderizado. El SVG se inserta con innerHTML porque es generado por Mermaid con
  *   `securityLevel: 'strict'` (sanitiza las etiquetas del diagrama); nunca se inserta
  *   HTML del usuario directamente.
+ *
+ * El import de mermaid es PEREZOSO (import dinámico dentro de ensureInitialized):
+ * pesa ~7 MB y no debe cargarse al arrancar el plugin ni al importar los módulos
+ * en los tests de Node que no tocan diagramas.
  */
-import mermaid from 'mermaid';
 
-let initialized = false;
+type Mermaid = typeof import('mermaid').default;
 
-function ensureInitialized(): void {
-  if (initialized) return;
-  mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
-  initialized = true;
+let mermaidPromise: Promise<Mermaid> | null = null;
+
+async function ensureInitialized(): Promise<Mermaid> {
+  mermaidPromise ??= (async () => {
+    const mermaid = (await import('mermaid')).default;
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict' });
+    return mermaid;
+  })();
+  return mermaidPromise;
 }
 
 export type MermaidValidation = { ok: true } | { ok: false; error: string };
 
 export async function validateMermaid(code: string): Promise<MermaidValidation> {
-  ensureInitialized();
+  const mermaid = await ensureInitialized();
   try {
     await mermaid.parse(code);
     return { ok: true };
@@ -33,11 +41,12 @@ export async function validateMermaid(code: string): Promise<MermaidValidation> 
 
 export async function renderMermaidBlocks(root: HTMLElement): Promise<void> {
   const blocks = root.querySelectorAll('.esp-mermaid');
+  if (blocks.length === 0) return;
+  const mermaid = await ensureInitialized();
   let index = 0;
   for (const el of Array.from(blocks)) {
     const code = el.textContent ?? '';
     try {
-      ensureInitialized();
       const { svg } = await mermaid.render(`esp-mermaid-${index++}`, code);
       const div = el.ownerDocument.createElement('div');
       div.className = 'esp-mermaid-svg';
