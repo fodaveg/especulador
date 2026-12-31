@@ -15,14 +15,21 @@
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import { createMotor, type Motor } from './agent/motor';
 import { ChatSession, readModelName } from './agent/chat';
-import { createSpecSession, createSpec, type SpecSession } from './specs/store';
+import { parseOptionsOutput } from './agent/tools';
+import { appendDecision, createSpecSession, createSpec, type SpecSession } from './specs/store';
 import {
   buildSpecView,
   refreshSpecList,
   renderActiveSpec,
   type SpecViewRefs
 } from './ui/spec-view';
-import { addMessage, buildChatView, setStatus, type ChatViewRefs } from './ui/chat-view';
+import {
+  addMessage,
+  addOptionsMessage,
+  buildChatView,
+  setStatus,
+  type ChatViewRefs
+} from './ui/chat-view';
 
 /** Ancho por debajo del cual el chat deja de ser columna y pasa a hoja (iPhone/iPad). */
 const NARROW_QUERY = '(max-width: 54rem)';
@@ -56,6 +63,22 @@ async function refreshSpec(ctx: PluginContext): Promise<void> {
   await renderActiveSpec(ctx.api, ctx.specView, ctx.specs);
 }
 
+/** Al pinchar una opción: registro determinista en Decisiones y retomo la entrevista. */
+async function onOptionPicked(ctx: PluginContext, pregunta: string, texto: string): Promise<void> {
+  const view = ctx.chatView;
+  if (ctx.specs.activeId) {
+    const result = await appendDecision(ctx.api, ctx.specs, ctx.specs.activeId, pregunta, texto);
+    if (result.kind !== 'saved') {
+      if (view) {
+        addMessage(view, 'tool', `⚠ No se pudo registrar la decisión en Decisiones (${result.kind}).`);
+      }
+    } else if (ctx.specView) {
+      await renderActiveSpec(ctx.api, ctx.specView, ctx.specs);
+    }
+  }
+  await runTurn(ctx, texto, 'send');
+}
+
 /** Turno de chat completo: respuesta, avisos de tools y refresco de la spec si escribió. */
 async function runTurn(ctx: PluginContext, text: string, kind: 'send' | 'retry'): Promise<void> {
   const view = ctx.chatView;
@@ -63,8 +86,17 @@ async function runTurn(ctx: PluginContext, text: string, kind: 'send' | 'retry')
   try {
     const chat = await ensureChat(ctx);
     const turn = await chat.send(text);
-    addMessage(view, 'assistant', turn.text);
+    if (turn.text) addMessage(view, 'assistant', turn.text);
     for (const report of turn.reports) {
+      if (report.type === 'tool_result' && report.invocation.name === 'preguntar_con_opciones') {
+        const payload = parseOptionsOutput(report.output);
+        if (payload) {
+          addOptionsMessage(view, payload.pregunta, payload.opciones, (opcion) =>
+            void onOptionPicked(ctx, payload.pregunta, opcion)
+          );
+          continue;
+        }
+      }
       if (report.type === 'tool_result') {
         const mark = report.status === 'unresolved' ? '⚠' : '✓';
         addMessage(view, 'tool', `${mark} ${report.invocation.name}: ${report.output}`);

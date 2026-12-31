@@ -86,3 +86,16 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - **Motor:** no se usa `streamingFromComplete` porque `MistralChat` ya implementa
   `StreamingChatModel`; la UI no pinta token a token (decisión de producto intacta).
 - **Modelo por defecto:** `mistral-small-latest`, configurable con el secreto `mistral-model`.
+
+## ESP-5 (31 dic 2026)
+
+- **Preguntas con opciones:** tool `preguntar_con_opciones` (2–4 opciones, `recommended`
+  por posición desde 1) con output `ESP_OPTIONS <json>` que la UI convierte en botones
+  pinchables; su status `prepared` cierra el turno a propósito (pausa hasta respuesta).
+  Texto libre siempre disponible con el input del chat.
+- **Registro determinista:** al pinchar una opción, la UI añade la decisión a `Decisiones`
+  (fecha, pregunta, opción) con `appendDecision`; el modelo NO la duplica (prompt).
+  `registrar_decision` queda para decisiones en texto libre.
+- **Cambio sobre ESP-4:** `crear_spec` y `reescribir_seccion` pasan de `prepared` a `read`
+  para poder encadenar varias escrituras en un mismo turno (antes cerraban el turno si
+  eran las únicas tools de la vuelta).

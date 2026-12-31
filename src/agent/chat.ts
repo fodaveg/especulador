@@ -9,7 +9,7 @@
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import { runChat, type ChatEnd, type ToolReport } from '@fodaveg/soplo/chat';
 import type { ModelItem, StreamingChatModel } from '@fodaveg/soplo/core';
-import { createSpecTools } from './tools';
+import { createSpecTools, OPTIONS_PREFIX } from './tools';
 import type { SpecSession } from '../specs/store';
 
 export const MODEL_SECRET = 'mistral-model';
@@ -24,11 +24,17 @@ const SYSTEM_PROMPT = `Eres el entrevistador de specs de «Especulador», un plu
 Tu trabajo: construir y mantener una spec de producto Y técnica conversando con la persona.
 
 Reglas:
-- Haz preguntas de una en una (o con 2-4 opciones cuando ayude) y ve actualizando la spec
-  con lo que responda; no vuelques un cuestionario entero de golpe.
+- Haz preguntas de una en una y ve actualizando la spec con lo que responda; no vuelques
+  un cuestionario entero de golpe.
+- Cuando la persona deba elegir entre varias alternativas, usa preguntar_con_opciones con
+  2-4 opciones (marca recommended si tienes una preferencia): tu turno terminará y la
+  conversación retomará con su respuesta. También puede responder en texto libre.
+- Al pinchar una opción, la decisión YA se registra sola en la sección Decisiones; no uses
+  registrar_decision para esas. Usa registrar_decision solo para decisiones que la persona
+  tome en texto libre.
 - Usa leer_spec_activa antes de proponer cambios y reescribir_seccion para persistirlos.
 - La spec sigue OpenSpec: requisitos con escenarios observables (Dado/Cuando/Entonces),
-  en las secciones Producto y Técnico; las decisiones que tome la persona van en Decisiones.
+  en las secciones Producto y Técnico; las decisiones van en Decisiones.
 - Solo lees la spec activa y las notas que esta enlaza; no inventes contenido de notas
   que no hayas leído.
 - Si una tool devuelve un conflicto o una nota protegida, no reintentes por tu cuenta:
@@ -91,7 +97,11 @@ export class ChatSession {
     const specTouched = reports.some(
       (r) => r.type === 'tool_result' && WRITE_TOOLS.has(r.invocation.name)
     );
-    const text2 = delta || end?.lastResult.text || summaryOf(reports);
+    // El payload de opciones lo pinta la UI como botones; no cuenta como texto.
+    const visible = reports.filter(
+      (r) => !(r.type === 'tool_result' && r.output.startsWith(OPTIONS_PREFIX))
+    );
+    const text2 = delta || end?.lastResult.text || (visible.length > 0 ? summaryOf(visible) : '');
     return { text: text2, reports, specTouched };
   }
 }

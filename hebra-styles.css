@@ -281,3 +281,30 @@
 .esp-send {
   flex: 0 0 auto;
 }
+
+/* ---- ESP-5: preguntas con opciones pinchables ---- */
+.esp-options p {
+  margin-block: 0 8px;
+}
+
+.esp-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-block-end: 8px;
+}
+
+.esp-option {
+  text-align: start;
+  min-height: 44px;
+}
+
+.esp-option-recommended {
+  border-color: Highlight;
+  font-weight: 600;
+}
+
+.esp-option:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

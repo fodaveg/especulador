@@ -1,29 +1,91 @@
 /**
- * Tools del chat para las specs (ESP-4). Catálogo cerrado del MVP:
- * leer spec activa, leer nota enlazada, crear spec y reescribir sección.
+ * Tools del chat para las specs (ESP-4 + ESP-5). Catálogo cerrado del MVP:
+ * leer spec activa, leer nota enlazada, crear spec, reescribir sección,
+ * preguntar con opciones pinchables y registrar decisión.
  *
  * Contexto acotado (spec 01): el agente solo lee la spec activa y las notas que esta
  * enlaza con `hebra://note/<uuid>`; cualquier otra petición devuelve `unresolved`.
  *
- * Las tools de escritura devuelven `ChatToolOutcome`: `prepared` si escribieron,
- * `unresolved` si no escribieron nada (conflicto, nota protegida, no enlazada…) con el
- * motivo y el diff para que el modelo se lo transmita a la persona.
+ * Señales de las tools (contrato de Soplo):
+ * - `read`: hizo su trabajo y el modelo PUEDE seguir en el mismo turno (escrituras
+ *   normales: así se encadenan varias en una vuelta).
+ * - `prepared`: cierra el turno. La usa `preguntar_con_opciones` a propósito: la
+ *   conversación pausa hasta que la persona responda pinchando o con texto libre.
+ * - `unresolved`: no se hizo nada (conflicto, nota protegida, no enlazada…) con el
+ *   motivo y el diff para que el modelo se lo transmita a la persona.
  */
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
-import type { ConversationTool } from '@fodaveg/soplo/chat';
+import type { ChatToolOutcome, ConversationTool } from '@fodaveg/soplo/chat';
 import {
+  appendDecision,
   createSpec,
   extractLinkedNoteIds,
   readSpec,
   saveSection,
+  type SaveResult,
   type SpecSession
 } from '../specs/store';
 
 const MAX_LINKED_BODY_CHARS = 8000;
 
+/** Prefijo del output de `preguntar_con_opciones` que la UI reconoce para pintar botones. */
+export const OPTIONS_PREFIX = 'ESP_OPTIONS ';
+
+export interface OptionsPayload {
+  pregunta: string;
+  opciones: { texto: string; recommended: boolean }[];
+}
+
+/** Parsea el output de la tool de opciones; null si no trae un payload válido. */
+export function parseOptionsOutput(output: string): OptionsPayload | null {
+  if (!output.startsWith(OPTIONS_PREFIX)) return null;
+  try {
+    const raw = JSON.parse(output.slice(OPTIONS_PREFIX.length)) as Partial<OptionsPayload>;
+    if (typeof raw.pregunta !== 'string' || !Array.isArray(raw.opciones)) return null;
+    const opciones = raw.opciones
+      .map((o) => ({
+        texto: typeof o?.texto === 'string' ? o.texto : '',
+        recommended: o?.recommended === true
+      }))
+      .filter((o) => o.texto !== '');
+    if (opciones.length < 2 || opciones.length > 4) return null;
+    return { pregunta: raw.pregunta, opciones };
+  } catch {
+    return null;
+  }
+}
+
 function str(input: Record<string, unknown>, key: string): string | undefined {
   const value = input[key];
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+/** Traduce el resultado de una escritura a la señal que lee el modelo. */
+function writeOutcome(
+  result: SaveResult,
+  okOutput: (saved: Extract<SaveResult, { kind: 'saved' }>) => string
+): ChatToolOutcome {
+  switch (result.kind) {
+    case 'saved':
+      return { status: 'read', output: okOutput(result) };
+    case 'stale':
+      return {
+        status: 'unresolved',
+        output: `La nota se editó fuera del chat desde mi última lectura. NO he escrito nada. Diff de lo que cambió fuera:\n${result.diff}\nPregunta a la persona cómo proceder (mantener lo manual, que relea y reintente, o fusionar a mano).`
+      };
+    case 'conflict':
+      return {
+        status: 'unresolved',
+        output: `El guardado chocó con un cambio concurrente; Hebra guardó una copia de conflicto. NO he sobrescrito nada. Diff intentado:\n${result.diff}`
+      };
+    case 'locked':
+      return {
+        status: 'unresolved',
+        output: 'La spec está protegida (nota bloqueada) y no se puede modificar.'
+      };
+    case 'missing':
+      return { status: 'unresolved', output: 'La spec activa ya no existe.' };
+  }
 }
 
 export function createSpecTools(api: HebraPluginApi, session: SpecSession): ConversationTool[] {
@@ -102,7 +164,7 @@ export function createSpecTools(api: HebraPluginApi, session: SpecSession): Conv
         if (!titulo) return { status: 'unresolved', output: 'Falta el título de la spec.' };
         const note = await createSpec(api, session, titulo, str(input, 'resumen') ?? '');
         return {
-          status: 'prepared',
+          status: 'read',
           output: `Spec creada «${note.title}» (id ${note.id}) y seleccionada como activa.`
         };
       }
@@ -131,32 +193,88 @@ export function createSpecTools(api: HebraPluginApi, session: SpecSession): Conv
           return { status: 'unresolved', output: 'No hay spec activa sobre la que escribir.' };
         }
         const result = await saveSection(api, session, session.activeId, seccion, contenido);
-        switch (result.kind) {
-          case 'saved':
-            return {
-              status: 'prepared',
-              output: result.found
-                ? `Sección «${seccion}» actualizada en la spec activa.`
-                : `La sección «${seccion}» no existía; la he añadido al final de la spec activa.`
-            };
-          case 'stale':
-            return {
-              status: 'unresolved',
-              output: `La nota se editó fuera del chat desde mi última lectura. NO he escrito nada. Diff de lo que cambió fuera:\n${result.diff}\nPregunta a la persona cómo proceder (mantener lo manual, que relea y reintente, o fusionar a mano).`
-            };
-          case 'conflict':
-            return {
-              status: 'unresolved',
-              output: `El guardado chocó con un cambio concurrente; Hebra guardó una copia de conflicto. NO he sobrescrito nada. Diff intentado:\n${result.diff}`
-            };
-          case 'locked':
-            return {
-              status: 'unresolved',
-              output: 'La spec está protegida (nota bloqueada) y no se puede modificar.'
-            };
-          case 'missing':
-            return { status: 'unresolved', output: 'La spec activa ya no existe.' };
+        return writeOutcome(result, (saved) =>
+          saved.found
+            ? `Sección «${seccion}» actualizada en la spec activa.`
+            : `La sección «${seccion}» no existía; la he añadido al final de la spec activa.`
+        );
+      }
+    },
+    {
+      def: {
+        name: 'preguntar_con_opciones',
+        description:
+          'Formula una pregunta con 2-4 opciones pinchables (una puede ir marcada como recomendada) y deja que la persona responda también en texto libre. Al llamarla TU TURNO TERMINA: no continúes hasta que la persona responda.',
+        parameters: {
+          type: 'object',
+          properties: {
+            pregunta: { type: 'string', description: 'Enunciado de la pregunta' },
+            opciones: {
+              type: 'array',
+              items: { type: 'string' },
+              minItems: 2,
+              maxItems: 4,
+              description: 'Entre 2 y 4 opciones'
+            },
+            recommended: {
+              type: 'number',
+              description: 'Posición (desde 1) de la opción que recomiendas; opcional'
+            }
+          },
+          required: ['pregunta', 'opciones']
         }
+      },
+      async run(input) {
+        const pregunta = str(input, 'pregunta');
+        const raw = input['opciones'];
+        const opciones = Array.isArray(raw)
+          ? raw.filter((o): o is string => typeof o === 'string' && o.trim() !== '')
+          : [];
+        if (!pregunta || opciones.length < 2 || opciones.length > 4) {
+          return {
+            status: 'unresolved',
+            output: 'La pregunta necesita un enunciado y entre 2 y 4 opciones.'
+          };
+        }
+        const recommended =
+          typeof input['recommended'] === 'number' ? Math.trunc(input['recommended']) : 0;
+        const payload: OptionsPayload = {
+          pregunta,
+          opciones: opciones.map((texto, index) => ({
+            texto,
+            recommended: recommended === index + 1
+          }))
+        };
+        // prepared a propósito: cierra el turno y la UI pinta los botones; la
+        // conversación retoma cuando la persona pinche una opción o escriba.
+        return { status: 'prepared', output: OPTIONS_PREFIX + JSON.stringify(payload) };
+      }
+    },
+    {
+      def: {
+        name: 'registrar_decision',
+        description:
+          'Registra en la sección Decisiones de la spec activa una decisión que la persona haya tomado en TEXTO LIBRE (queda fecha, pregunta y respuesta). No la uses para opciones pinchables: esas ya se registran solas al pinchar.',
+        parameters: {
+          type: 'object',
+          properties: {
+            pregunta: { type: 'string', description: 'La pregunta que se respondió' },
+            respuesta: { type: 'string', description: 'La decisión tomada, en texto libre' }
+          },
+          required: ['pregunta', 'respuesta']
+        }
+      },
+      async run(input) {
+        const pregunta = str(input, 'pregunta');
+        const respuesta = str(input, 'respuesta');
+        if (!pregunta || !respuesta) {
+          return { status: 'unresolved', output: 'Faltan la pregunta o la respuesta.' };
+        }
+        if (!session.activeId) {
+          return { status: 'unresolved', output: 'No hay spec activa donde registrar la decisión.' };
+        }
+        const result = await appendDecision(api, session, session.activeId, pregunta, respuesta);
+        return writeOutcome(result, () => 'Decisión registrada en la sección Decisiones.');
       }
     }
   ];

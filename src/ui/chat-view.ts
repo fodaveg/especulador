@@ -113,3 +113,60 @@ export function addMessage(refs: ChatViewRefs, kind: MessageKind, text: string):
 export function setStatus(refs: ChatViewRefs, text: string): void {
   refs.status.textContent = text;
 }
+
+export interface OptionItem {
+  texto: string;
+  recommended: boolean;
+}
+
+/**
+ * Pregunta con opciones pinchables (ESP-5). Al pinchar, los botones se deshabilitan
+ * (una sola respuesta), se pinta la opción como mensaje de usuario y se avisa con
+ * onPick. La respuesta en texto libre sigue siendo el input de abajo.
+ */
+export function addOptionsMessage(
+  refs: ChatViewRefs,
+  pregunta: string,
+  opciones: OptionItem[],
+  onPick: (texto: string) => void
+): void {
+  const doc = refs.messages.ownerDocument;
+  const bubble = doc.createElement('div');
+  bubble.className = 'esp-msg esp-msg-assistant esp-options';
+
+  const question = doc.createElement('p');
+  question.textContent = pregunta;
+  bubble.append(question);
+
+  const list = doc.createElement('div');
+  list.className = 'esp-options-list';
+  for (const option of opciones) {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = option.recommended
+      ? 'esp-button esp-option esp-option-recommended'
+      : 'esp-button esp-option';
+    button.textContent = option.recommended ? `★ ${option.texto}` : option.texto;
+    button.addEventListener('click', () => {
+      list.querySelectorAll('button').forEach((b) => {
+        b.disabled = true;
+      });
+      const chosen = doc.createElement('div');
+      chosen.className = 'esp-msg esp-msg-user';
+      chosen.textContent = option.texto;
+      refs.messages.append(chosen);
+      chosen.scrollIntoView({ block: 'end' });
+      onPick(option.texto);
+    });
+    list.append(button);
+  }
+  bubble.append(list);
+
+  const hint = doc.createElement('p');
+  hint.className = 'esp-placeholder';
+  hint.textContent = 'O escribe tu respuesta abajo (texto libre).';
+  bubble.append(hint);
+
+  refs.messages.append(bubble);
+  bubble.scrollIntoView({ block: 'end' });
+}

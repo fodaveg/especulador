@@ -136,6 +136,33 @@ export function replaceSection(
   return { body: next.join('\n').replace(/\n{3,}/g, '\n\n'), found: true };
 }
 
+/** Extrae el texto de una sección (sin su encabezado); null si no existe. */
+export function extractSection(body: string, section: string): string | null {
+  const lines = body.split('\n');
+  const heading = /^(#{1,6})\s+(.*)$/;
+  const target = section.trim().toLowerCase();
+  let start = -1;
+  let level = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const m = heading.exec(lines[i]);
+    if (m && m[2].trim().toLowerCase() === target) {
+      start = i;
+      level = m[1].length;
+      break;
+    }
+  }
+  if (start === -1) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    const m = heading.exec(lines[i]);
+    if (m && m[1].length <= level) {
+      end = i;
+      break;
+    }
+  }
+  return lines.slice(start + 1, end).join('\n').trim();
+}
+
 /** Ids de notas enlazadas desde el cuerpo (solo `hebra://note/<uuid>` en el MVP). */
 export function extractLinkedNoteIds(body: string): string[] {
   const ids = new Set<string>();
@@ -207,4 +234,25 @@ export async function saveSection(
   }
   rememberRead(session, { ...note, body: replaced.body, revision: result.revision });
   return { kind: 'saved', note, found: replaced.found };
+}
+
+/**
+ * Añade una decisión a la sección `Decisiones` (ESP-5): fecha, pregunta y respuesta.
+ * Reutiliza el control de concurrencia de saveSection.
+ */
+export async function appendDecision(
+  api: HebraPluginApi,
+  session: SpecSession,
+  id: string,
+  pregunta: string,
+  respuesta: string
+): Promise<SaveResult> {
+  const read = await readSpec(api, session, id);
+  if (read.kind === 'locked') return { kind: 'locked' };
+  if (read.kind === 'missing') return { kind: 'missing' };
+  const current = extractSection(read.note.body ?? '', 'Decisiones') ?? '';
+  const fecha = new Date().toISOString().slice(0, 10);
+  const line = `- ${fecha} — **${pregunta}**: ${respuesta}`;
+  const content = current === '' ? line : `${current}\n${line}`;
+  return saveSection(api, session, id, 'Decisiones', content);
 }
