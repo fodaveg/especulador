@@ -16,7 +16,14 @@ import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import { createMotor, type Motor } from './agent/motor';
 import { ChatSession, readModelName } from './agent/chat';
 import { parseOptionsOutput } from './agent/tools';
-import { appendDecision, createSpecSession, createSpec, type SpecSession } from './specs/store';
+import {
+  appendDecision,
+  createSpecSession,
+  createSpec,
+  readSpec,
+  type SpecSession
+} from './specs/store';
+import { exportToVaultFile } from './specs/export';
 import {
   buildSpecView,
   refreshSpecList,
@@ -61,6 +68,29 @@ async function refreshSpec(ctx: PluginContext): Promise<void> {
   if (!ctx.specView) return;
   await refreshSpecList(ctx.api, ctx.specView, ctx.specs);
   await renderActiveSpec(ctx.api, ctx.specView, ctx.specs);
+}
+
+/** Exporta la spec activa completa a un .md en los archivos de Hebra (ESP-7). */
+async function exportActiveSpec(ctx: PluginContext): Promise<void> {
+  const view = ctx.chatView;
+  if (!ctx.specs.activeId) {
+    ctx.api.ui.notice('Especulador: no hay spec activa que exportar');
+    return;
+  }
+  const read = await readSpec(ctx.api, ctx.specs, ctx.specs.activeId);
+  if (read.kind !== 'ok') {
+    ctx.api.ui.notice(`Especulador: no se puede leer la spec activa (${read.kind})`);
+    return;
+  }
+  try {
+    const name = await exportToVaultFile(ctx.api, read.note, 'completa');
+    ctx.api.ui.notice(`Especulador: exportado «${name}» en archivos de Hebra`);
+    if (view) addMessage(view, 'tool', `✓ Exportado «${name}» (spec completa) en archivos de Hebra.`);
+  } catch (error) {
+    ctx.api.ui.notice(
+      `Especulador: no se pudo exportar (${error instanceof Error ? error.message : String(error)})`
+    );
+  }
 }
 
 /** Al pinchar una opción: registro determinista en Decisiones y retomo la entrevista. */
@@ -193,6 +223,7 @@ export async function activate(api: HebraPluginApi): Promise<void> {
         void renderActiveSpec(api, specView, ctx.specs);
       });
       specView.newButton.addEventListener('click', () => void createAndSelectSpec());
+      specView.exportButton.addEventListener('click', () => void exportActiveSpec(ctx));
       void refreshSpec(ctx);
 
       // Vista del chat en el panel derecho.

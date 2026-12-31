@@ -99,3 +99,11 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - **Cambio sobre ESP-4:** `crear_spec` y `reescribir_seccion` pasan de `prepared` a `read`
   para poder encadenar varias escrituras en un mismo turno (antes cerraban el turno si
   eran las únicas tools de la vuelta).
+
+## ESP-7 (31 dic 2026)
+
+- **Exportación manual:** botón «Exportar .md» (spec completa) y tool `exportar_spec`
+  (completa / producto / tecnica) para secciones a petició de la persona en el chat.
+  El `.md` se guarda en los archivos de Hebra (carpeta especificaciones) con
+  `blobPut` + `fileCreate`; el SHA-256 lo calcula el host. Frontmatter con title,
+  type, state: vigente, exported y source (hebra://note/<id>). Sin sync automática.

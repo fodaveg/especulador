@@ -16,6 +16,7 @@
  */
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import type { ChatToolOutcome, ConversationTool } from '@fodaveg/soplo/chat';
+import { exportToVaultFile, type ExportScope } from '../specs/export';
 import {
   appendDecision,
   createSpec,
@@ -275,6 +276,49 @@ export function createSpecTools(api: HebraPluginApi, session: SpecSession): Conv
         }
         const result = await appendDecision(api, session, session.activeId, pregunta, respuesta);
         return writeOutcome(result, () => 'Decisión registrada en la sección Decisiones.');
+      }
+    },
+    {
+      def: {
+        name: 'exportar_spec',
+        description:
+          'Exporta la spec activa a un fichero Markdown con frontmatter en los archivos de Hebra (alcance: completa, producto o tecnica). Es manual: no hay sync automática. Úsala cuando la persona pida sacar la spec o una sección para llevarla al repo.',
+        parameters: {
+          type: 'object',
+          properties: {
+            alcance: {
+              type: 'string',
+              enum: ['completa', 'producto', 'tecnica'],
+              description: 'Qué se exporta'
+            }
+          },
+          required: ['alcance']
+        }
+      },
+      async run(input) {
+        const alcance = str(input, 'alcance');
+        if (alcance !== 'completa' && alcance !== 'producto' && alcance !== 'tecnica') {
+          return { status: 'unresolved', output: 'Alcance no válido: completa, producto o tecnica.' };
+        }
+        if (!session.activeId) {
+          return { status: 'unresolved', output: 'No hay spec activa que exportar.' };
+        }
+        const read = await readSpec(api, session, session.activeId);
+        if (read.kind !== 'ok') {
+          return { status: 'unresolved', output: `No se puede leer la spec activa (${read.kind}).` };
+        }
+        try {
+          const name = await exportToVaultFile(api, read.note, alcance);
+          return {
+            status: 'read',
+            output: `Exportado como «${name}» en los archivos de Hebra (carpeta especificaciones).`
+          };
+        } catch (error) {
+          return {
+            status: 'unresolved',
+            output: `No se pudo exportar: ${error instanceof Error ? error.message : String(error)}`
+          };
+        }
       }
     }
   ];

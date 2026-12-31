@@ -10,6 +10,7 @@ export interface SpecViewRefs {
   readonly root: HTMLElement;
   readonly select: HTMLSelectElement;
   readonly newButton: HTMLButtonElement;
+  readonly exportButton: HTMLButtonElement;
   readonly body: HTMLElement;
 }
 
@@ -26,13 +27,18 @@ export function buildSpecView(doc: Document): SpecViewRefs {
   newButton.type = 'button';
   newButton.className = 'esp-button';
   newButton.textContent = 'Nueva spec';
-  toolbar.append(select, newButton);
+  const exportButton = doc.createElement('button');
+  exportButton.type = 'button';
+  exportButton.className = 'esp-button';
+  exportButton.textContent = 'Exportar .md';
+  exportButton.setAttribute('aria-label', 'Exportar la spec activa a Markdown');
+  toolbar.append(select, newButton, exportButton);
 
   const body = doc.createElement('div');
   body.className = 'esp-spec-body esp-markdown';
 
   root.append(toolbar, body);
-  return { root, select, newButton, body };
+  return { root, select, newButton, exportButton, body };
 }
 
 export async function refreshSpecList(

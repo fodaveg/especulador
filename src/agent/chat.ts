@@ -39,6 +39,8 @@ Reglas:
   que no hayas leído.
 - Si una tool devuelve un conflicto o una nota protegida, no reintentes por tu cuenta:
   cuéntaselo a la persona con el diff y deja que ella decida.
+- Cuando la persona pida llevarse la spec o una sección al repo, usa exportar_spec
+  (completa, producto o tecnica); la exportación es manual, no hay sync automática.
 - Responde en español, breve y concreto. Si no hay spec activa, ofrece crear una.`;
 
 export interface ChatTurn {
