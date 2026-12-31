@@ -11,12 +11,33 @@
  * - Dependencias por `file:` local en desarrollo (repos GitHub privados); ESP-9 las pasa a GitHub.
  */
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
+import { createMotor, MissingApiKeyError, type Motor } from './agent/motor';
+
+// ESP-3: motor cableado ya aunque la UI de conversación llega en ESP-2/ESP-4.
+// La caché evita crear un modelo (y reiniciar el contador del tope) en cada comando.
+let motorPromise: Promise<Motor> | null = null;
+
+export function ensureMotor(api: HebraPluginApi): Promise<Motor> {
+  motorPromise ??= createMotor(api);
+  return motorPromise;
+}
 
 export async function activate(api: HebraPluginApi): Promise<void> {
   api.ui.registerCommand({
     id: 'especulador-nueva-spec',
     name: 'Especulador: nueva spec',
-    run: () => api.ui.notice('Especulador: nueva spec (MVP en construcción)')
+    run: async () => {
+      try {
+        await ensureMotor(api);
+        api.ui.notice('Especulador: motor listo (MVP en construcción)');
+      } catch (error) {
+        if (error instanceof MissingApiKeyError) {
+          api.ui.notice('Especulador: falta la clave de Mistral (secret "mistral-api-key")');
+        } else {
+          throw error;
+        }
+      }
+    }
   });
 
   api.ui.registerView({
