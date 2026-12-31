@@ -127,3 +127,157 @@
     transition: box-shadow 120ms ease-out;
   }
 }
+
+/* ---- ESP-4: vista de la spec ---- */
+.esp-spec-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.esp-spec-toolbar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-block-end: 8px;
+}
+
+.esp-spec-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+  background: Canvas;
+  color: CanvasText;
+  border: 1px solid var(--line, #091e4224);
+  border-radius: 8px;
+  padding-inline: 8px;
+}
+
+.esp-button {
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 1px solid var(--line, #091e4224);
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+  cursor: pointer;
+}
+
+.esp-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.esp-markdown {
+  padding-block: 8px;
+  line-height: 1.6;
+}
+
+.esp-markdown h2,
+.esp-markdown h3,
+.esp-markdown h4 {
+  margin-block: 1em 0.4em;
+  line-height: 1.3;
+}
+
+.esp-markdown pre.esp-code {
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line, #091e4224);
+  border-radius: 8px;
+  font-size: 0.85em;
+}
+
+/* ---- ESP-4: vista del chat ---- */
+.esp-chat-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.esp-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 8px;
+}
+
+.esp-msg {
+  max-width: 92%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-size: 0.95em;
+}
+
+.esp-msg-user {
+  align-self: flex-end;
+  background: Highlight;
+  color: HighlightText;
+  border-end-end-radius: 4px;
+}
+
+.esp-msg-assistant {
+  align-self: flex-start;
+  background: color-mix(in srgb, CanvasText 7%, Canvas);
+  border-end-start-radius: 4px;
+}
+
+.esp-msg-tool {
+  align-self: flex-start;
+  font-size: 0.82em;
+  opacity: 0.85;
+  border: 1px dashed var(--line, #091e4224);
+  border-radius: 8px;
+  max-width: 100%;
+}
+
+.esp-msg-error {
+  align-self: stretch;
+  max-width: 100%;
+  border: 1px solid #c0392b;
+  border-radius: 8px;
+}
+
+.esp-retry {
+  margin-inline-start: 8px;
+}
+
+.esp-chat-status {
+  min-height: 1.2em;
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+.esp-chat-form {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  padding-block-start: 8px;
+}
+
+.esp-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  resize: none;
+  font: inherit;
+  line-height: 1.4;
+  padding: 8px;
+  border: 1px solid var(--line, #091e4224);
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+}
+
+.esp-send {
+  flex: 0 0 auto;
+}

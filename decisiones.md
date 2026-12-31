@@ -72,3 +72,17 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - **Tareas del MVP creadas:** **ESP-1–ESP-9** (T1–T9 de `changes/mvp/tasks.md`), en backlog,
   con acceptance derivada de las specs y estimaciones IA/persona/conjunta (proyecto nuevo:
   estimadas sin ajustar por desviación; aiOversightPercent 10).
+
+## Desviaciones de implementación (ESP-4, 31 dic 2026)
+
+- **Versiones de Hebra:** la API 2.x no expone creación de versiones ("lo irreversible…,
+  versiones no está" en `PluginVault`). La red de seguridad implementada es el control de
+  concurrencia (`expected` revision + diff si cambió fuera) y la copia de conflicto
+  automática del host (`redirected`). Si David quiere versiones explícitas, hay que pedirlas
+  a la API de Hebra.
+- **Índice:** no se enlaza la spec nueva desde una nota índice (no hay convención fija);
+  queda en la carpeta `especificaciones` y visible en el selector del plugin.
+- **Enlaces:** solo se resuelven `hebra://note/<uuid>`; los `[[wikilinks]]` no se leen en el MVP.
+- **Motor:** no se usa `streamingFromComplete` porque `MistralChat` ya implementa
+  `StreamingChatModel`; la UI no pinta token a token (decisión de producto intacta).
+- **Modelo por defecto:** `mistral-small-latest`, configurable con el secreto `mistral-model`.
