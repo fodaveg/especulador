@@ -1,5 +1,25 @@
 # Release de especulador
 
+## 0.1.6 — PUBLICADA (1 ene 2027)
+
+- ESP-15: norma de controles única alineada a los tokens del anfitrión. Medido en
+  Chrome headless con los tokens reales de Hebra (panel de 360 px): antes el input
+  era de 16 px/64 px (`--type-ui-field-touch` sin condicional) junto a un Enviar de
+  40 px/12 px y opciones de 44 px; ahora todos los controles comparten
+  `--hit-pointer`/`--hit-touch` (32/44 px), `--type-ui-sm`/`--type-ui-md` (16 px solo
+  con puntero grueso) y `--radius-control`. Input con `rows=1` y auto-crecimiento
+  (máx 132 px), alineado con Enviar en reposo.
+- De paso: `npm test` usaba `node --test dist-test/`, que en Node 24 resuelve el
+  directorio como módulo y falla antes de correr nada; ahora usa el glob.
+- Verificado: typecheck limpio, 33/33 tests, `npm run package` verificado, y
+  comparación renderizada antes/después (capturas en /tmp/esp-preview de la sesión).
+- Release firmada: https://github.com/fodaveg/especulador/releases/tag/0.1.6
+  con `hebra.json`, `hebra-main.mjs`, `hebra-styles.css` y `hebra.json.minisig`
+  (misma clave del catálogo; el catálogo no cambia: las versiones salen de las
+  releases de GitHub).
+- Rama de trabajo: `vibe/repaso-ui` (worktree de sesión), integrada en main como
+  `8c02c53`.
+
 ## 0.1.0 — PUBLICADA (31 dic 2026)
 
 - Repo público: https://github.com/fodaveg/especulador (main integrado, tag `0.1.0`).
