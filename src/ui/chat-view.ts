@@ -40,7 +40,7 @@ export function buildChatView(
   const input = doc.createElement('textarea');
   input.className = 'esp-chat-input';
   input.rows = 1;
-  input.placeholder = 'Cuéntame qué quieres especificar…';
+  input.placeholder = '¿Qué quieres especificar?';
   input.setAttribute('aria-label', 'Mensaje para el chat');
   const sendButton = doc.createElement('button');
   sendButton.type = 'submit';
@@ -57,6 +57,12 @@ export function buildChatView(
     input.style.height = `${Math.min(input.scrollHeight, 132)}px`;
   };
   input.addEventListener('input', autogrow);
+  /* También al montar: si el placeholder envuelve en un panel muy estrecho, el
+     campo crece para contenerlo en vez de desbordar y pintar el scrollbar del
+     sistema (la «píldora» que se veía dentro del input). */
+  const win = doc.defaultView;
+  if (win) win.requestAnimationFrame(autogrow);
+  else autogrow();
 
   let lastText = '';
   let busy = false;
