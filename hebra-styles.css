@@ -42,6 +42,22 @@
   flex: 0 0 auto;
 }
 
+/* NORMA DE CONTROLES (ESP-15, alineada a los tokens del anfitrión Hebra): todos
+   los controles del plugin comparten diana, fuente y radio, sin excepciones.
+   - Diana: var(--hit-pointer) con puntero fino y var(--hit-touch) con el dedo —
+     los mismos tokens que usan los controles del panel de Hebra (32 / 44 px).
+   - Fuente: --type-ui-sm en botones y select; --type-ui-md en el texto del input,
+     igual que los mensajes; --type-ui-field-touch (16 px) SOLO con puntero
+     grueso, para que iOS no haga zoom al enfocar el campo.
+   - Radio: --radius-control en todos (en carcasas táctiles el anfitrión lo sube
+     solo a --radius-ui). */
+.esp-toolbar-select,
+.esp-toolbar-button,
+.esp-button,
+.esp-chat-input {
+  box-sizing: border-box;
+}
+
 /* ---- Barra de spec activa ---- */
 .esp-toolbar {
   display: flex;
@@ -54,7 +70,7 @@
 .esp-toolbar-select {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 40px;
+  min-height: var(--hit-pointer, 32px);
   font: inherit;
   font-size: var(--type-ui-sm, 0.75rem);
   color: var(--ink, CanvasText);
@@ -70,8 +86,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: var(--hit-pointer, 32px);
+  min-height: var(--hit-pointer, 32px);
   font: inherit;
   color: var(--ink, CanvasText);
   background: var(--panel, Canvas);
@@ -102,13 +118,20 @@
 }
 
 @media (pointer: coarse) {
-  .esp-toolbar-button {
-    min-width: 44px;
-    min-height: 44px;
+  .esp-toolbar-select,
+  .esp-toolbar-button,
+  .esp-button,
+  .esp-chat-input {
+    min-height: var(--hit-touch, 44px);
   }
 
-  .esp-toolbar-select {
-    min-height: 44px;
+  .esp-toolbar-button {
+    min-width: var(--hit-touch, 44px);
+  }
+
+  /* 16 px solo con el dedo: por debajo, iOS hace zoom al enfocar el campo. */
+  .esp-chat-input {
+    font-size: var(--type-ui-field-touch, 1rem);
   }
 }
 
@@ -210,7 +233,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1, 4px);
-  min-height: 40px;
+  min-height: var(--hit-pointer, 32px);
   padding-inline: var(--space-3, 12px);
   font: inherit;
   font-size: var(--type-ui-sm, 0.75rem);
@@ -232,7 +255,6 @@
 
 .esp-retry {
   margin-inline-start: auto;
-  border-radius: var(--radius-sm, 6px);
 }
 
 .esp-chat-status {
@@ -255,9 +277,12 @@
   min-width: 0;
   resize: none;
   font: inherit;
-  font-size: var(--type-ui-field-touch, 1rem);
+  font-size: var(--type-ui-md, 0.8125rem);
   line-height: 1.45;
-  padding: var(--space-2, 8px);
+  min-height: var(--hit-pointer, 32px);
+  /* Padding vertical mínimo: en reposo el campo mide exactamente la diana del
+     control (32 px) y queda alineado con Enviar; crece con autogrow. */
+  padding: var(--space-1, 4px) var(--space-2, 8px);
   color: var(--ink, CanvasText);
   background: var(--panel, Canvas);
   border: 1px solid var(--soft-line, var(--line, #0002));
@@ -289,7 +314,6 @@
 .esp-option {
   justify-content: flex-start;
   text-align: start;
-  min-height: 44px;
 }
 
 .esp-option-recommended {

@@ -39,7 +39,7 @@ export function buildChatView(
   form.className = 'esp-chat-form';
   const input = doc.createElement('textarea');
   input.className = 'esp-chat-input';
-  input.rows = 2;
+  input.rows = 1;
   input.placeholder = 'Cuéntame qué quieres especificar…';
   input.setAttribute('aria-label', 'Mensaje para el chat');
   const sendButton = doc.createElement('button');
@@ -47,6 +47,16 @@ export function buildChatView(
   sendButton.className = 'esp-button esp-send';
   sendButton.textContent = 'Enviar';
   form.append(input, sendButton);
+
+  /* Auto-crecimiento (ESP-15): el input arranca a la altura de un control —la
+     norma— y crece con el texto hasta ~6 líneas (132 px); después scrollea
+     dentro. Así input y Enviar arrancan alineados y el campo no impone su
+     altura al formulario. */
+  const autogrow = (): void => {
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 132)}px`;
+  };
+  input.addEventListener('input', autogrow);
 
   let lastText = '';
   let busy = false;
@@ -57,6 +67,7 @@ export function buildChatView(
     busy = true;
     lastText = text;
     input.value = '';
+    autogrow();
     input.disabled = true;
     sendButton.disabled = true;
     status.textContent = handlers.busyLabel?.() ?? 'Pensando…';
