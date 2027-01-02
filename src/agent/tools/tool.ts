@@ -11,6 +11,7 @@ import type { ChatToolOutcome } from '@fodaveg/soplo/chat';
 import type { ToolDef } from '@fodaveg/soplo/core';
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import type { SpecConflict, SpecSession } from '../../specs/session';
+import { unreadableText, type Unreadable } from '../../specs/store';
 
 export interface Option {
   readonly texto: string;
@@ -60,6 +61,16 @@ export const done = (output: string): SpecToolOutcome => ({
   status: 'read',
   output,
   person: { type: 'done', text: output }
+});
+
+/** La persona sabe qué nota es; al modelo no le llega ni su título, que Hebra puede estar excluyendo. */
+export const unreadable = (failure: Unreadable): SpecToolOutcome => ({
+  ...unresolved(
+    failure.kind === 'missing'
+      ? unreadableText(failure)
+      : 'NO se ha podido: esa nota no se puede leer ni cambiar. La persona ya sabe cuál es y por qué.'
+  ),
+  person: { type: 'problem', text: unreadableText(failure) }
 });
 
 export const NO_ACTIVE_SPEC = unresolved(

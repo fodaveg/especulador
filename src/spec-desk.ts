@@ -7,7 +7,7 @@ import type { Turn } from './agent/tools/tool';
 import { exportToVaultFile } from './specs/export';
 import type { SpecsFolder } from './specs/folder';
 import type { SpecSession } from './specs/session';
-import { createSpec, listSpecs, readNote, UNREADABLE } from './specs/store';
+import { createSpec, listSpecs, readNote, unreadableText } from './specs/store';
 
 export class SpecDesk {
   #titles = new Map<string, string>();
@@ -28,15 +28,20 @@ export class SpecDesk {
   /**
    * La nota abierta pasa a ser la spec activa si está en una carpeta de especificaciones. Con
    * cualquier otra se mantiene la última, para no perder el hilo del chat.
+   *
+   * Devuelve lo que la persona tiene que saber si la que acaba de abrir no se puede usar.
    */
-  async followOpenNote(): Promise<void> {
+  async followOpenNote(): Promise<string | null> {
     const note = this.api.workspace.activeNote();
-    if (!note || !(await this.folder.isSpecs(note.folderId))) return;
-    if (this.api.workspace.activeNote()?.id === note.id) this.session.activeId = note.id;
+    if (!note || !(await this.folder.isSpecs(note.folderId))) return null;
+    if (this.api.workspace.activeNote()?.id !== note.id) return null;
+    this.session.activeId = note.id;
+    const read = await readNote(this.api, note.id);
+    return read.kind === 'locked' ? unreadableText(read) : null;
   }
 
   /** Las specs del proyecto de la nota abierta, con la activa siempre entre ellas. */
-  async list(): Promise<Pick<PluginNoteListItem, 'id' | 'title'>[]> {
+  async list(): Promise<Pick<PluginNoteListItem, 'id' | 'title' | 'locked'>[]> {
     const { activeId } = this.session;
     const active = activeId ? await this.api.vault.noteRead(activeId) : null;
     if (!active) this.session.activeId = null;
@@ -71,7 +76,7 @@ export class SpecDesk {
     const { activeId } = this.session;
     if (!activeId) throw new Error('No hay spec activa que exportar.');
     const read = await readNote(this.api, activeId);
-    if (read.kind !== 'ok') throw new Error(UNREADABLE[read.kind]);
+    if (read.kind !== 'ok') throw new Error(unreadableText(read));
     return exportToVaultFile(this.api, read.note, 'completa');
   }
 

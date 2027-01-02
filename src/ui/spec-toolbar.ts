@@ -3,6 +3,7 @@
  * es una nota normal de Hebra, abierta en el editor.
  */
 import type { PluginNoteListItem } from 'hebra-plugin-api/v2';
+import { titleOrUntitled } from '../specs/store';
 import { button, element, icon, listen, type IconName } from './dom';
 
 export interface ToolbarHandlers {
@@ -39,12 +40,13 @@ export class SpecToolbar {
   }
 
   /** Enseña `specs` con `activeId` elegida. Sin ninguna activa no elige por la persona. */
-  show(specs: readonly Pick<PluginNoteListItem, 'id' | 'title'>[], activeId: string | null): void {
-    const placeholder = { id: '', title: specs.length === 0 ? '(sin specs)' : 'Elige una spec' };
+  show(specs: readonly Pick<PluginNoteListItem, 'id' | 'title' | 'locked'>[], activeId: string | null): void {
+    const placeholder = { id: '', title: specs.length === 0 ? '(sin specs)' : 'Elige una spec', locked: false };
     const entries = activeId === null ? [placeholder, ...specs] : specs;
     this.#select.replaceChildren(
-      ...entries.map(({ id, title }) => {
-        const option = element(this.#select.ownerDocument, 'option', '', title || '(sin título)');
+      ...entries.map(({ id, title, locked }) => {
+        const label = locked ? `${titleOrUntitled(title)} (no disponible)` : titleOrUntitled(title);
+        const option = element(this.#select.ownerDocument, 'option', '', label);
         option.value = id;
         return option;
       })

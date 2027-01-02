@@ -3,6 +3,7 @@
  * plugin. Lo que protege el texto de la persona no está aquí, sino en `specs/store.ts`.
  */
 import { specInterviewSystemPrompt } from '@fodaveg/soplo/tasks';
+import type { ReadResult } from '../specs/store';
 
 const CONTEXT = `Eres el asistente de «Especulador», un plugin de Hebra. La spec es una nota de Hebra que la persona ve en el editor.
 
@@ -16,8 +17,13 @@ La opción que la persona pincha queda registrada sola en Decisiones; registrar_
 Lo que quieres cambiar en una nota que la persona ha tocado espera a que ella elija, con botones, qué texto se queda.
 La exportación es manual: no hay sincronización con el repo.`;
 
+function activeSpecFact(spec: ReadResult | null): string {
+  if (spec === null) return 'No hay spec activa.';
+  if (spec.kind !== 'ok') return 'La spec activa en este turno no se puede leer ni cambiar.';
+  return `Spec activa en este turno: «${spec.note.title}».`;
+}
+
 /** Lo propio más la spec de este turno: la persona pudo cambiar de spec desde el anterior. */
-export function systemPrompt(specTitle: string | null): string {
-  const active = specTitle === null ? 'No hay spec activa.' : `Spec activa en este turno: «${specTitle}».`;
-  return specInterviewSystemPrompt({ context: `${CONTEXT}\n\n${active}`, version: '1' });
+export function systemPrompt(spec: ReadResult | null): string {
+  return specInterviewSystemPrompt({ context: `${CONTEXT}\n\n${activeSpecFact(spec)}`, version: '1' });
 }

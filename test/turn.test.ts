@@ -40,21 +40,19 @@ interface Opening {
   body?: string;
   notes?: Record<string, string>;
   pauses?: Pauses;
-  capabilities?: typeof DECLARED;
-  disk?: Map<string, unknown>;
 }
 
-/** El plugin abierto con una spec delante. */
-async function open(t: TestContext, { turns = [], body = specTemplate('Pagos'), ...options }: Opening = {}) {
-  const { notes, pauses = {}, capabilities = DECLARED, disk = new Map<string, unknown>() } = options;
-  const fake = makeFake({ ai: { turns }, notes, capabilities, extensions: { device: () => deviceStorage(disk) } });
+/** El plugin abierto con una spec delante. Lo que se meta en `locked` deja de poder leerse. */
+async function open(t: TestContext, { turns = [], body = specTemplate('Pagos'), notes, pauses = {} }: Opening = {}) {
+  const fake = makeFake({ ai: { turns }, notes });
+  const locked = new Set<string>();
   const spec = await seedSpec(fake, body);
   fake.setActiveNote({ id: spec.id, title: 'Pagos', folderId: spec.folderId } as never);
   await fake.settle();
-  const plugin = await startPlugin(pausing(fake.api, pauses));
+  const plugin = await startPlugin(withLocked(pausing(fake.api, pauses), locked));
   t.after(() => plugin.close());
   await until('la spec abierta es la activa', () => plugin.chat.el.querySelector('select')!.value === spec.id);
-  return { fake, spec, plugin };
+  return { fake, spec, plugin, locked };
 }
 
 type App = Awaited<ReturnType<typeof open>>;
@@ -82,7 +80,7 @@ test('un turno entero lee la spec, la escribe y contesta, sin clave y sin salir 
   assert.deepEqual(plugin.chat.messages('error'), []);
   assert.ok((await bodyOf(fake, spec.id)).includes('## Producto\n\nCobrar con tarjeta\n\n## Técnico'));
   assert.equal(plugin.chat.messages('assistant').at(-1), 'Ya está en Producto.');
-  assert.deepEqual(DECLARED, ['vault.read', 'vault.write', 'workspace', 'ai']);
+  assert.deepEqual([...DECLARED], ['vault.read', 'vault.write', 'workspace', 'ai']);
   assert.equal(fake.recorded.httpRequests.length, 0);
   const [first] = fake.ai.requests;
   assert.equal(first.task, 'spec-interview');
@@ -155,11 +153,40 @@ test('si Hebra sabe cuándo se renueva el cupo, se dice', async (t) => {
   assert.match(plugin.chat.messages('error')[0], /cupo de IA de hoy\. Se renueva en 1 h 30 min\./);
 });
 
-test('con un Hebra sin IA para plugins se pide actualizarlo y no se pide nada', async (t) => {
-  const { fake, plugin } = await open(t, { capabilities: DECLARED.filter((capability) => capability !== 'ai') });
-  await plugin.say('hola');
-  assert.match(plugin.chat.messages('error')[0], /Actualiza Hebra/);
-  assert.equal(fake.ai.requests.length, 0);
+test('una spec que Hebra no deja leer se dice por su nombre y no llega a la IA', async (t) => {
+  const { fake, spec, plugin, locked } = await open(t, { turns: [READ, { text: 'No puedo.' }] });
+  locked.add(spec.id);
+  await plugin.say('léela');
+  assert.match(plugin.chat.messages('tool-warn')[0], /«Pagos» no se puede leer.*carpeta excluida de la IA/);
+  const sent = JSON.stringify(fake.ai.requests);
+  assert.ok(!sent.includes('«Pagos»') && !sent.includes('## Producto'));
+  assert.deepEqual(fake.ai.requests.flatMap(idsOf), []);
+});
+
+test('al abrir una spec que no se puede leer se avisa, y las demás siguen funcionando', async (t) => {
+  const app = await open(t, { turns: [READ, { text: 'Leída.' }] });
+  const { fake, plugin, locked } = app;
+  const hidden = await seedSpec(fake, specTemplate('Otra'), 'Otro proyecto');
+  locked.add(hidden.id);
+  await switchSpec(app, hidden);
+  await until('avisa', () => fake.recorded.notices.length > 0);
+  assert.match(String(JSON.stringify(fake.recorded.notices)), /no se puede leer ni cambiar/);
+  assert.match(plugin.chat.el.querySelector('select')!.textContent!, /Otra \(no disponible\)/);
+
+  const usable = await seedSpec(fake, specTemplate('Buena'), 'Tercer proyecto');
+  await switchSpec(app, usable);
+  await plugin.say('léela');
+  assert.deepEqual(plugin.chat.messages('error'), []);
+  assert.deepEqual(idsOf(fake.ai.requests.at(-1)!), [usable.id]);
+});
+
+test('una nota enlazada que no se puede leer se dice y no entra en noteIds', async (t) => {
+  const { fake, spec, plugin, locked } = await open(t, { ...linking, turns: [...readBoth, { text: 'Sigo sin ella.' }] });
+  locked.add(LINKED_ID);
+  await plugin.say('lee');
+  assert.match(plugin.chat.messages('tool-warn')[0], /«Enlazada» no se puede leer/);
+  assert.deepEqual(idsOf(fake.ai.requests.at(-1)!), [spec.id]);
+  assert.equal(plugin.chat.messages('assistant').at(-1), 'Sigo sin ella.');
 });
 
 test('cancelar una petición la corta también en Hebra', async () => {

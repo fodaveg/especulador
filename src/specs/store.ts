@@ -24,21 +24,27 @@ import {
 const PAGE_SIZE = 200;
 const DECISIONS_SECTION = 'Decisiones';
 
-export type UnreadableKind = 'locked' | 'missing';
+/**
+ * Una nota que no se puede usar. `locked` es también como Hebra entrega una nota de una carpeta
+ * excluida de la IA o de la papelera: sin su texto.
+ */
+export type Unreadable = { kind: 'locked'; title: string } | { kind: 'missing' };
 
-/** Por qué no se puede usar una spec, dicho para la persona y para el modelo. */
-export const UNREADABLE: Readonly<Record<UnreadableKind, string>> = {
-  locked: 'La spec está protegida en Hebra: no se puede leer ni modificar.',
-  missing: 'La spec ya no existe.'
-};
+export const titleOrUntitled = (title: string): string => title || '(sin título)';
 
-export type ReadResult = { kind: 'ok'; note: ReadableNote } | { kind: UnreadableKind };
+/** Por qué no se puede usar una nota y qué puede hacer la persona. */
+export function unreadableText(failure: Unreadable): string {
+  if (failure.kind === 'missing') return 'La nota ya no existe.';
+  return `«${titleOrUntitled(failure.title)}» no se puede leer ni cambiar: está protegida, en la papelera o en una carpeta excluida de la IA. Sácala de ahí en Hebra, o sigue con otra nota.`;
+}
+
+export type ReadResult = { kind: 'ok'; note: ReadableNote } | Unreadable;
 
 /** Cómo acaba un guardado que ya se ha decidido hacer. */
 export type WriteResult =
   | { kind: 'saved'; found: boolean; revision: PluginNoteRevision }
   | { kind: 'conflict'; conflict: SpecConflict }
-  | { kind: UnreadableKind };
+  | Unreadable;
 
 export type SaveResult =
   | WriteResult
@@ -63,7 +69,7 @@ export async function listSpecs(api: HebraPluginApi, folderId: string): Promise<
 export async function readNote(api: HebraPluginApi, id: string): Promise<ReadResult> {
   const note = await api.vault.noteRead(id);
   if (!note) return { kind: 'missing' };
-  if (!isReadable(note)) return { kind: 'locked' };
+  if (!isReadable(note)) return { kind: 'locked', title: note.title };
   return { kind: 'ok', note };
 }
 

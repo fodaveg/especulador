@@ -1,6 +1,6 @@
 /** Qué se dice al modelo y a la persona según cómo haya acabado una escritura. */
-import { UNREADABLE, type SaveResult } from '../../specs/store';
-import { done, problem, unresolved, type SpecToolOutcome } from './tool';
+import type { SaveResult } from '../../specs/store';
+import { done, unreadable, unresolved, type SpecToolOutcome } from './tool';
 
 type Saved = Extract<SaveResult, { kind: 'saved' }>;
 type Outcomes = { [Kind in SaveResult['kind']]: (result: Extract<SaveResult, { kind: Kind }>) => SpecToolOutcome };
@@ -19,8 +19,8 @@ export function saveOutcome(result: SaveResult, savedText: (saved: Saved) => str
     }),
     pending: () =>
       unresolved('NO se ha escrito nada: la persona todavía tiene que decidir sobre tu cambio anterior en esta spec.'),
-    locked: () => problem(UNREADABLE.locked),
-    missing: () => problem(UNREADABLE.missing)
+    locked: unreadable,
+    missing: unreadable
   };
   return (outcomes[result.kind] as (result: SaveResult) => SpecToolOutcome)(result);
 }

@@ -6,16 +6,13 @@ import { SPECS_FOLDER_NAME } from '../src/specs/folder';
 import { createSpecSession } from '../src/specs/session';
 
 interface Manifest {
-  capabilities: { required: PluginCapability[]; optional: PluginCapability[] };
+  capabilities: { required: PluginCapability[] };
 }
 
 /** El manifiesto de verdad: el host falso aplica sus permisos, como Hebra. */
 const manifest = JSON.parse(readFileSync('hebra.json', 'utf8')) as Manifest;
 
-export const DECLARED: readonly PluginCapability[] = [
-  ...manifest.capabilities.required,
-  ...manifest.capabilities.optional
-];
+export const DECLARED: readonly PluginCapability[] = manifest.capabilities.required;
 
 /**
  * `storage.device` como en Hebra: cada marco lee la copia que recibió al arrancar y escribe en
@@ -64,6 +61,25 @@ export function makeTurn(api: HebraPluginApi, specId: string | null = null, fold
 
 export async function bodyOf(fake: FakePluginApiV2, id: string): Promise<string> {
   return (await fake.api.vault.noteRead(id))?.body ?? '';
+}
+
+/**
+ * `api` como la ve el plugin cuando Hebra no le deja leer las notas de `ids` (protegidas,
+ * excluidas de la IA o en la papelera): marcadas `locked` y sin texto.
+ */
+export function withLocked(api: HebraPluginApi, ids: ReadonlySet<string>): HebraPluginApi {
+  const vault = {
+    ...api.vault,
+    async noteRead(id: string) {
+      const note = await api.vault.noteRead(id);
+      return note && ids.has(id) ? { ...note, locked: true, body: null } : note;
+    },
+    async notesPage(...args: Parameters<HebraPluginApi['vault']['notesPage']>) {
+      const page = await api.vault.notesPage(...args);
+      return { ...page, items: page.items.map((item) => (ids.has(item.id) ? { ...item, locked: true } : item)) };
+    }
+  };
+  return { ...api, vault };
 }
 
 /** `api` con ficheros en memoria: `vault.blobPut` es lo que el host falso no implementa. */

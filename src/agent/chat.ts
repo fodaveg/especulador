@@ -7,6 +7,7 @@ import { isTruncatingEnd, runChat, type ChatEnd } from '@fodaveg/soplo/chat';
 import type { ModelItem, StreamingChatModel } from '@fodaveg/soplo/core';
 import { SPEC_INTERVIEW_MAX_ROUNDS } from '@fodaveg/soplo/tasks';
 import { deliverReads, forgetReads, type SpecSession } from '../specs/session';
+import { readNote } from '../specs/store';
 import { CHOSEN_BY_HOST } from './motor';
 import { systemPrompt } from './prompt';
 import { conversationTools } from './tools';
@@ -114,8 +115,8 @@ export class ChatSession {
 
   /** Las instrucciones del turno. El título de la spec activa viaja en ellas, así que su nota cuenta. */
   async #systemPrompt(turn: Turn, noteIds: Set<string>): Promise<string> {
-    const note = turn.specId ? await turn.api.vault.noteRead(turn.specId) : null;
-    if (note) noteIds.add(note.id);
-    return systemPrompt(note?.title ?? null);
+    const spec = turn.specId ? await readNote(turn.api, turn.specId) : null;
+    if (spec?.kind === 'ok') noteIds.add(spec.note.id);
+    return systemPrompt(spec);
   }
 }

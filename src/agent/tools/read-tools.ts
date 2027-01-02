@@ -48,12 +48,12 @@ export const readLinkedNote: SpecTool = {
     if (!id) return unresolved('Falta el id de la nota.');
     if (!specId) return NO_ACTIVE_SPEC;
     const spec = await readNote(api, specId);
-    if (spec.kind !== 'ok') return problem(UNREADABLE[spec.kind]);
+    if (spec.kind !== 'ok') return unreadable(spec);
     if (!linkedNoteIds(spec.note.body).includes(id)) {
       return unresolved('Esa nota no está enlazada desde la spec activa, así que no puedes leerla.');
     }
     const linked = await readNote(api, id);
-    if (linked.kind !== 'ok') return problem('No se puede leer la nota enlazada: está protegida o ya no existe.');
+    if (linked.kind !== 'ok') return unreadable(linked);
     return {
       status: 'read',
       output: excerpt(linked.note.body),
