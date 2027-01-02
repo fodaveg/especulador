@@ -141,7 +141,7 @@ test('reintentar repite el mismo turno, en su spec y sin registrar dos veces la 
   assert.equal(plugin.chat.messages('error').length, 1);
 
   await switchSpec(app, other);
-  plugin.chat.fill('form textarea', 'esto no se ha enviado');
+  plugin.chat.fill('.esp-chat-composer textarea', 'esto no se ha enviado');
   await plugin.press('Reintentar');
 
   const users = fake.ai.requests.at(-1)!.items.filter((item) => item.type === 'message' && item.role === 'user');

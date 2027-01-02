@@ -53,14 +53,23 @@
 /* ---- Barra de spec activa ---- */
 .esp-toolbar {
   display: flex;
+  /* En la columna de Hebra (unos 200 px) el título no cabe junto a los botones: bajan. */
+  flex-wrap: wrap;
   gap: var(--space-2, 8px);
   align-items: center;
   padding: var(--space-2, 8px) var(--space-3, 12px);
   border-block-end: 1px solid var(--soft-line, var(--line, #0002));
 }
 
+.esp-toolbar-actions {
+  display: flex;
+  gap: var(--space-2, 8px);
+  flex: 0 0 auto;
+}
+
 .esp-select {
-  flex: 1 1 auto;
+  /* El ancho por debajo del cual un título deja de leerse: sin él, el selector se queda la línea. */
+  flex: 1 1 10rem;
   min-width: 0;
   /* height explícito y no solo min-height: WebKit (WKWebView, el motor real de
      Hebra) ignora min-height en <select> y lo renderiza a su alto intrinsic
@@ -257,7 +266,7 @@
   color: var(--muted, GrayText);
 }
 
-.esp-chat-form {
+.esp-chat-composer {
   display: flex;
   gap: var(--space-2, 8px);
   align-items: flex-end;
@@ -302,7 +311,9 @@
   max-width: 100%;
 }
 
-.esp-options p {
+/* La pregunta pintada como Markdown es una caja de párrafos, no un párrafo. */
+.esp-options p,
+.esp-options-text {
   margin-block: 0 var(--space-2, 8px);
 }
 
@@ -310,18 +321,100 @@
   margin-block-end: 0;
 }
 
-/* Las diferencias de un conflicto: con su propio desplazamiento, para no perder los botones. */
-.esp-options-detail {
-  max-height: 220px;
+/* Texto de ancho fijo: el diff de un conflicto, y el código y las tablas de un mensaje. Con su
+   propio desplazamiento, para no perder lo que viene detrás. */
+.esp-options-detail,
+.esp-md-pre {
   overflow: auto;
-  margin-block: 0 var(--space-2, 8px);
   padding: var(--space-2, 8px);
   font-family: var(--mono, ui-monospace, monospace);
   font-size: var(--type-ui-xs, 0.6875rem);
-  white-space: pre-wrap;
   background: var(--panel, Canvas);
   border: 1px solid var(--soft-line, var(--line, #0002));
   border-radius: var(--radius-control, 8px);
+}
+
+.esp-options-detail {
+  max-height: 220px;
+  margin-block: 0 var(--space-2, 8px);
+  white-space: pre-wrap;
+}
+
+/* ---- Markdown de los mensajes del modelo (src/ui/markdown.ts) ---- */
+/* Los saltos de línea ya vienen como <br>. */
+.esp-md {
+  white-space: normal;
+}
+
+.esp-md :is(p, ul, ol, blockquote, pre, h3, h4, h5, h6, hr) {
+  margin: 0;
+}
+
+.esp-md :is(p, ul, ol, blockquote, pre, h3, h4, h5, h6, hr) + * {
+  margin-block-start: var(--space-2, 8px);
+}
+
+.esp-md :is(h3, h4, h5, h6) {
+  color: var(--heading, var(--ink, CanvasText));
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.esp-md h3 {
+  font-size: 1.15em;
+}
+
+.esp-md :is(ul, ol) {
+  padding-inline-start: 1.35em;
+}
+
+/* Desde el segundo nivel, menos sangría: en la columna de Hebra no queda sitio para el texto. */
+.esp-md li > :is(ul, ol) {
+  margin-block-start: var(--space-1, 4px);
+  padding-inline-start: 0.9em;
+}
+
+.esp-md-task {
+  list-style: none;
+}
+
+.esp-md-raw {
+  white-space: pre-wrap;
+}
+
+.esp-md blockquote {
+  padding-inline-start: var(--space-2, 8px);
+  border-inline-start: 3px solid var(--line, #0002);
+}
+
+.esp-md hr {
+  border: 0;
+  border-block-start: 1px solid var(--line, #0002);
+}
+
+.esp-md code {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.92em;
+  background: color-mix(in srgb, var(--ink, CanvasText) 8%, transparent);
+  border-radius: var(--space-1, 4px);
+  padding-inline: 0.2em;
+}
+
+/* El código no se parte: se desplaza dentro de su caja. La sombra del borde dice que sigue: las
+   dos capas `local` van con el texto y la tapan al llegar a cada extremo. */
+.esp-md-pre {
+  --esp-fade: var(--panel, Canvas);
+  --esp-shade: color-mix(in srgb, var(--ink, CanvasText) 28%, transparent);
+  max-width: 100%;
+  white-space: pre;
+  overflow-wrap: normal;
+  background:
+    linear-gradient(to right, var(--esp-fade) 40%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--esp-fade) 40%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--esp-shade), transparent) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, var(--esp-shade), transparent) right / 14px 100% no-repeat scroll,
+    var(--esp-fade);
 }
 
 .esp-copy-text {

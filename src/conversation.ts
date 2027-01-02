@@ -12,6 +12,7 @@ import { forgetConversation, type SpecConflict } from './specs/session';
 import { acceptConflict, appendDecision, decisionRecordedText, discardConflict, unreadableText } from './specs/store';
 import type { SpecDesk } from './spec-desk';
 import type { ChatScreen, MessageAction } from './ui/chat-view';
+import { markdownQuestion, plainQuestion } from './ui/choice-card';
 
 const WELCOME =
   'Hola. Abre una spec en el editor (o crea una con +) y la entrevistamos aquí: la voy escribiendo en la nota mientras hablamos.';
@@ -45,7 +46,7 @@ export class Conversation {
     },
     question: ({ pregunta, opciones }, { specId }) =>
       this.deps.screen.ask({
-        text: pregunta,
+        question: markdownQuestion(pregunta),
         choices: opciones.map(({ texto, recommended }) => ({
           label: texto,
           recommended,
@@ -121,7 +122,9 @@ export class Conversation {
       pick: () => void this.#decide(conflict, decide)
     });
     this.deps.screen.ask({
-      text: `Has cambiado «${conflict.title}» mientras el chat trabajaba. No he escrito nada. Esto es lo que quería cambiar sobre tu texto de ahora:`,
+      question: plainQuestion(
+        `Has cambiado «${conflict.title}» mientras el chat trabajaba. No he escrito nada. Esto es lo que quería cambiar sobre tu texto de ahora:`
+      ),
       detail: diffText(conflict.current.body, conflict.proposed),
       choices: [
         choice('Mantener lo mío', async (pending) => this.#keepMine(pending)),

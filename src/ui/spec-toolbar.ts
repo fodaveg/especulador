@@ -32,15 +32,16 @@ export class SpecToolbar {
       if (this.#select.value) handlers.onSelect(this.#select.value);
     });
     this.#restart = iconButton(doc, 'Conversación nueva', 'messageSquarePlus', handlers.onRestart);
-    this.root = element(
+    // Juntos, para que en una columna estrecha bajen los tres y no uno suelto.
+    const actions = element(
       doc,
       'div',
-      'esp-toolbar',
-      this.#select,
+      'esp-toolbar-actions',
       iconButton(doc, 'Nueva spec', 'plus', handlers.onCreate),
       iconButton(doc, 'Exportar la spec activa a Markdown', 'arrowDownToLine', handlers.onExport),
       this.#restart
     );
+    this.root = element(doc, 'div', 'esp-toolbar', this.#select, actions);
   }
 
   /** Con un turno en marcha no se puede empezar otra conversación. */

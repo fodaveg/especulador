@@ -52,6 +52,14 @@ export function element<Tag extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
+/** Texto de ancho fijo con su propio desplazamiento, al que también se llega con el teclado. */
+export function scrollablePre(doc: Document, className: string, label: string, text: string): HTMLPreElement {
+  const el = element(doc, 'pre', className, text);
+  el.tabIndex = 0;
+  el.setAttribute('aria-label', label);
+  return el;
+}
+
 const SPENT = 'data-spent';
 
 /** Apaga para siempre un botón que solo se puede usar una vez. */

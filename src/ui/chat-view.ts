@@ -4,6 +4,7 @@
  */
 import { buildChoiceCard, type ChoiceCard } from './choice-card';
 import { button, element, icon, isSpent, listen, spend, type IconName } from './dom';
+import { markdownBlock } from './markdown';
 
 export type MessageKind = 'user' | 'assistant' | 'tool-ok' | 'tool-warn' | 'error';
 
@@ -56,31 +57,28 @@ export class ChatView implements ChatScreen {
     this.#input.rows = 1;
     this.#input.placeholder = '¿Qué quieres especificar?';
     this.#input.setAttribute('aria-label', 'Mensaje para el chat');
-    this.#sendButton = element(doc, 'button', 'esp-button esp-send', 'Enviar');
-    this.#sendButton.type = 'submit';
-
-    const form = element(doc, 'form', 'esp-chat-form', this.#input, this.#sendButton);
-    this.#listen(form, onSend);
-    this.root = element(doc, 'div', 'esp-chat-view', this.#messages, this.#status, form);
+    // Sin formulario: el marco de Hebra no lleva `allow-forms` y en Chromium nunca llega `submit`.
+    const send = (): void => this.#send(onSend);
+    this.#sendButton = button(doc, 'esp-button esp-send', send, 'Enviar');
+    this.#listenToInput(send);
+    const composer = element(doc, 'div', 'esp-chat-composer', this.#input, this.#sendButton);
+    this.root = element(doc, 'div', 'esp-chat-view', this.#messages, this.#status, composer);
   }
 
-  #listen(form: HTMLFormElement, onSend: (text: string) => void): void {
-    const submit = (): void => {
-      const text = this.#input.value.trim();
-      if (!text || this.#busy) return;
-      this.#input.value = '';
-      this.fitInput();
-      onSend(text);
-    };
-    listen(form, 'submit', (event) => {
-      event.preventDefault();
-      submit();
-    });
+  #send(onSend: (text: string) => void): void {
+    const text = this.#input.value.trim();
+    if (!text || this.#busy) return;
+    this.#input.value = '';
+    this.fitInput();
+    onSend(text);
+  }
+
+  #listenToInput(send: () => void): void {
     listen(this.#input, 'input', () => this.fitInput());
     listen(this.#input, 'keydown', (event) => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
       event.preventDefault();
-      submit();
+      send();
     });
   }
 
@@ -99,7 +97,8 @@ export class ChatView implements ChatScreen {
       status.classList.add('esp-msg-icon');
       bubble.append(status);
     }
-    bubble.append(element(doc, 'span', 'esp-msg-text', text));
+    // Solo lo del modelo es Markdown: lo de la persona y los avisos salen como se escribieron.
+    bubble.append(kind === 'assistant' ? markdownBlock(doc, 'esp-msg-text', text) : element(doc, 'span', 'esp-msg-text', text));
     if (kind === 'error') bubble.setAttribute('role', 'alert');
     if (actions.length > 0) bubble.append(this.#actionRow(actions));
     this.#append(bubble);
