@@ -44,7 +44,7 @@ function buildPanel(doc: Document, api: HebraPluginApi, desk: SpecDesk, chat: Ch
     onExport: () => exportSpec(api, desk),
     onRestart: () => conversation.restart()
   });
-  const view = new ChatView(doc, (text) => void conversation.send(text), (url) => openLink(api, url));
+  const view = new ChatView(doc, (text) => void conversation.send(text));
   const conversation = new Conversation({
     api,
     desk,
@@ -55,11 +55,6 @@ function buildPanel(doc: Document, api: HebraPluginApi, desk: SpecDesk, chat: Ch
   });
   conversation.greet();
   return { root: element(doc, 'div', 'esp-surface esp-root', toolbar.root, view.root), refresh, shown: () => view.fitInput() };
-}
-
-/** Hebra enseña la dirección y pide permiso antes de abrirla. */
-function openLink(api: HebraPluginApi, url: string): void {
-  withNotice(api, () => api.ui.openExternal(url).then(() => null));
 }
 
 function createSpec(api: HebraPluginApi, desk: SpecDesk, refresh: () => Promise<void>): void {

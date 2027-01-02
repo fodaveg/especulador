@@ -4,7 +4,7 @@
  */
 import { buildChoiceCard, type ChoiceCard } from './choice-card';
 import { button, element, icon, isSpent, listen, spend, type IconName } from './dom';
-import { renderMarkdown, type OpenLink } from './markdown';
+import { markdownBlock } from './markdown';
 
 export type MessageKind = 'user' | 'assistant' | 'tool-ok' | 'tool-warn' | 'error';
 
@@ -42,13 +42,11 @@ export class ChatView implements ChatScreen {
   readonly #status: HTMLElement;
   readonly #input: HTMLTextAreaElement;
   readonly #sendButton: HTMLButtonElement;
-  readonly #openLink: OpenLink;
   #busy = false;
   /** Si la persona estaba en el chat al empezar: a quien ya escribe en la nota no se le quita el cursor. */
   #ownedFocus = false;
 
-  constructor(doc: Document, onSend: (text: string) => void, openLink: OpenLink) {
-    this.#openLink = openLink;
+  constructor(doc: Document, onSend: (text: string) => void) {
     this.#messages = element(doc, 'div', 'esp-chat-messages');
     this.#messages.setAttribute('role', 'log');
     this.#messages.setAttribute('aria-live', 'polite');
@@ -100,15 +98,10 @@ export class ChatView implements ChatScreen {
       bubble.append(status);
     }
     // Solo lo del modelo es Markdown: lo de la persona y los avisos salen como se escribieron.
-    bubble.append(kind === 'assistant' ? this.#markdown(text, 'esp-msg-text') : element(doc, 'span', 'esp-msg-text', text));
+    bubble.append(kind === 'assistant' ? markdownBlock(doc, 'esp-msg-text', text) : element(doc, 'span', 'esp-msg-text', text));
     if (kind === 'error') bubble.setAttribute('role', 'alert');
     if (actions.length > 0) bubble.append(this.#actionRow(actions));
     this.#append(bubble);
-  }
-
-  #markdown(text: string, className: string): HTMLElement {
-    const doc = this.root.ownerDocument;
-    return element(doc, 'div', `${className} esp-md`, ...renderMarkdown(doc, text, this.#openLink));
   }
 
   #actionRow(actions: readonly MessageAction[]): HTMLElement {
@@ -126,8 +119,7 @@ export class ChatView implements ChatScreen {
 
   ask(card: ChoiceCard): void {
     const doc = this.root.ownerDocument;
-    const question = card.textFormat === 'markdown' ? this.#markdown(card.text, 'esp-options-text') : undefined;
-    this.#append(element(doc, 'div', 'esp-msg esp-msg-assistant esp-msg-card', buildChoiceCard(doc, card, question)));
+    this.#append(element(doc, 'div', 'esp-msg esp-msg-assistant esp-msg-card', buildChoiceCard(doc, card)));
   }
 
   offerText(label: string, text: string, copy: () => void): void {

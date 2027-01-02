@@ -83,20 +83,6 @@ export function button(
   return el;
 }
 
-/** Un botón que se parte en líneas como el texto que lo rodea, cosa que un `<button>` no hace. */
-export function inlineButton(doc: Document, className: string, onClick: () => void, label: string): HTMLSpanElement {
-  const el = element(doc, 'span', className, label);
-  el.setAttribute('role', 'button');
-  el.tabIndex = 0;
-  listen(el, 'click', onClick);
-  listen(el, 'keydown', (event) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    onClick();
-  });
-  return el;
-}
-
 const listeners = new WeakMap<Element, (readonly [type: string, listener: EventListener])[]>();
 
 /** Escucha `type` en `el`, también después de `restoreListeners`. */

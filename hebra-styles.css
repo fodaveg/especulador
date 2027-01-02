@@ -61,6 +61,12 @@
   border-block-end: 1px solid var(--soft-line, var(--line, #0002));
 }
 
+.esp-toolbar-actions {
+  display: flex;
+  gap: var(--space-2, 8px);
+  flex: 0 0 auto;
+}
+
 .esp-select {
   /* El ancho por debajo del cual un título deja de leerse: sin él, el selector se queda la línea. */
   flex: 1 1 10rem;
@@ -363,8 +369,10 @@
   padding-inline-start: 1.35em;
 }
 
+/* Desde el segundo nivel, menos sangría: en la columna de Hebra no queda sitio para el texto. */
 .esp-md li > :is(ul, ol) {
   margin-block-start: var(--space-1, 4px);
+  padding-inline-start: 0.9em;
 }
 
 .esp-md-task {
@@ -393,19 +401,20 @@
   padding-inline: 0.2em;
 }
 
-/* El código no se parte: se desplaza dentro de su caja. */
+/* El código no se parte: se desplaza dentro de su caja. La sombra del borde dice que sigue: las
+   dos capas `local` van con el texto y la tapan al llegar a cada extremo. */
 .esp-md-pre {
+  --esp-fade: var(--panel, Canvas);
+  --esp-shade: color-mix(in srgb, var(--ink, CanvasText) 28%, transparent);
   max-width: 100%;
   white-space: pre;
   overflow-wrap: normal;
-}
-
-/* La dirección de un enlace: un botón que se lee como texto. */
-.esp-link {
-  color: var(--accent-text, var(--ink, CanvasText));
-  text-decoration: underline;
-  cursor: pointer;
-  touch-action: manipulation;
+  background:
+    linear-gradient(to right, var(--esp-fade) 40%, transparent) left / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--esp-fade) 40%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to right, var(--esp-shade), transparent) left / 14px 100% no-repeat scroll,
+    linear-gradient(to left, var(--esp-shade), transparent) right / 14px 100% no-repeat scroll,
+    var(--esp-fade);
 }
 
 .esp-copy-text {
@@ -464,11 +473,6 @@
 
   .esp-toolbar-button {
     min-width: var(--hit-touch, 44px);
-  }
-
-  /* En línea, el relleno agranda la zona que se toca sin separar las líneas. */
-  .esp-link {
-    padding-block: calc((var(--hit-touch, 44px) - 1em) / 2);
   }
 
   /* 16 px solo con el dedo: por debajo, iOS hace zoom al enfocar el campo. */
