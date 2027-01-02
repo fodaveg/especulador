@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fodaveg/soplo": "file:/Users/david/code/soplo",
+    "marked": "^16.3.0",
     "mermaid": "^11.17.2"
   },
   "devDependencies": {

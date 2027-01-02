@@ -109,7 +109,7 @@ export async function startPlugin(base: HebraPluginApi) {
   const chat = new Surface(doc.body.appendChild(doc.createElement('div')));
   const mountChat = view.mount as PluginMountFn;
   let unmountChat = mountIn(chat.el, mountChat);
-  const input = chat.el.querySelector<HTMLTextAreaElement>('form textarea')!;
+  const input = chat.el.querySelector<HTMLTextAreaElement>('.esp-chat-composer textarea')!;
   const idle = (): Promise<void> => until('el turno termina', () => !input.disabled);
   return {
     chat,
@@ -123,7 +123,7 @@ export async function startPlugin(base: HebraPluginApi) {
     },
     /** Escribe y envía, sin esperar a la respuesta. */
     type(text: string): void {
-      chat.fill('form textarea', text);
+      chat.fill('.esp-chat-composer textarea', text);
       chat.el.querySelector<HTMLButtonElement>('.esp-send')!.click();
     },
     async say(text: string): Promise<void> {

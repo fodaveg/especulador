@@ -46,6 +46,7 @@ export class Conversation {
     question: ({ pregunta, opciones }, { specId }) =>
       this.deps.screen.ask({
         text: pregunta,
+        textFormat: 'markdown',
         choices: opciones.map(({ texto, recommended }) => ({
           label: texto,
           recommended,

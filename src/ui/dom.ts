@@ -52,6 +52,14 @@ export function element<Tag extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
+/** Texto de ancho fijo con su propio desplazamiento, al que también se llega con el teclado. */
+export function scrollablePre(doc: Document, className: string, label: string, text: string): HTMLPreElement {
+  const el = element(doc, 'pre', className, text);
+  el.tabIndex = 0;
+  el.setAttribute('aria-label', label);
+  return el;
+}
+
 const SPENT = 'data-spent';
 
 /** Apaga para siempre un botón que solo se puede usar una vez. */
@@ -72,6 +80,20 @@ export function button(
   const el = element(doc, 'button', className, ...children);
   el.type = 'button';
   listen(el, 'click', onClick);
+  return el;
+}
+
+/** Un botón que se parte en líneas como el texto que lo rodea, cosa que un `<button>` no hace. */
+export function inlineButton(doc: Document, className: string, onClick: () => void, label: string): HTMLSpanElement {
+  const el = element(doc, 'span', className, label);
+  el.setAttribute('role', 'button');
+  el.tabIndex = 0;
+  listen(el, 'click', onClick);
+  listen(el, 'keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onClick();
+  });
   return el;
 }
 

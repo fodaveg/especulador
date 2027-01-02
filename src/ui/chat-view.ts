@@ -4,6 +4,7 @@
  */
 import { buildChoiceCard, type ChoiceCard } from './choice-card';
 import { button, element, icon, isSpent, listen, spend, type IconName } from './dom';
+import { renderMarkdown, type OpenLink } from './markdown';
 
 export type MessageKind = 'user' | 'assistant' | 'tool-ok' | 'tool-warn' | 'error';
 
@@ -41,11 +42,13 @@ export class ChatView implements ChatScreen {
   readonly #status: HTMLElement;
   readonly #input: HTMLTextAreaElement;
   readonly #sendButton: HTMLButtonElement;
+  readonly #openLink: OpenLink;
   #busy = false;
   /** Si la persona estaba en el chat al empezar: a quien ya escribe en la nota no se le quita el cursor. */
   #ownedFocus = false;
 
-  constructor(doc: Document, onSend: (text: string) => void) {
+  constructor(doc: Document, onSend: (text: string) => void, openLink: OpenLink) {
+    this.#openLink = openLink;
     this.#messages = element(doc, 'div', 'esp-chat-messages');
     this.#messages.setAttribute('role', 'log');
     this.#messages.setAttribute('aria-live', 'polite');
@@ -56,31 +59,28 @@ export class ChatView implements ChatScreen {
     this.#input.rows = 1;
     this.#input.placeholder = '¿Qué quieres especificar?';
     this.#input.setAttribute('aria-label', 'Mensaje para el chat');
-    this.#sendButton = element(doc, 'button', 'esp-button esp-send', 'Enviar');
-    this.#sendButton.type = 'submit';
-
-    const form = element(doc, 'form', 'esp-chat-form', this.#input, this.#sendButton);
-    this.#listen(form, onSend);
-    this.root = element(doc, 'div', 'esp-chat-view', this.#messages, this.#status, form);
+    // Sin formulario: el marco de Hebra no lleva `allow-forms` y en Chromium nunca llega `submit`.
+    const send = (): void => this.#send(onSend);
+    this.#sendButton = button(doc, 'esp-button esp-send', send, 'Enviar');
+    this.#listenToInput(send);
+    const composer = element(doc, 'div', 'esp-chat-composer', this.#input, this.#sendButton);
+    this.root = element(doc, 'div', 'esp-chat-view', this.#messages, this.#status, composer);
   }
 
-  #listen(form: HTMLFormElement, onSend: (text: string) => void): void {
-    const submit = (): void => {
-      const text = this.#input.value.trim();
-      if (!text || this.#busy) return;
-      this.#input.value = '';
-      this.fitInput();
-      onSend(text);
-    };
-    listen(form, 'submit', (event) => {
-      event.preventDefault();
-      submit();
-    });
+  #send(onSend: (text: string) => void): void {
+    const text = this.#input.value.trim();
+    if (!text || this.#busy) return;
+    this.#input.value = '';
+    this.fitInput();
+    onSend(text);
+  }
+
+  #listenToInput(send: () => void): void {
     listen(this.#input, 'input', () => this.fitInput());
     listen(this.#input, 'keydown', (event) => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
       event.preventDefault();
-      submit();
+      send();
     });
   }
 
@@ -99,10 +99,16 @@ export class ChatView implements ChatScreen {
       status.classList.add('esp-msg-icon');
       bubble.append(status);
     }
-    bubble.append(element(doc, 'span', 'esp-msg-text', text));
+    // Solo lo del modelo es Markdown: lo de la persona y los avisos salen como se escribieron.
+    bubble.append(kind === 'assistant' ? this.#markdown(text, 'esp-msg-text') : element(doc, 'span', 'esp-msg-text', text));
     if (kind === 'error') bubble.setAttribute('role', 'alert');
     if (actions.length > 0) bubble.append(this.#actionRow(actions));
     this.#append(bubble);
+  }
+
+  #markdown(text: string, className: string): HTMLElement {
+    const doc = this.root.ownerDocument;
+    return element(doc, 'div', `${className} esp-md`, ...renderMarkdown(doc, text, this.#openLink));
   }
 
   #actionRow(actions: readonly MessageAction[]): HTMLElement {
@@ -120,7 +126,8 @@ export class ChatView implements ChatScreen {
 
   ask(card: ChoiceCard): void {
     const doc = this.root.ownerDocument;
-    this.#append(element(doc, 'div', 'esp-msg esp-msg-assistant esp-msg-card', buildChoiceCard(doc, card)));
+    const question = card.textFormat === 'markdown' ? this.#markdown(card.text, 'esp-options-text') : undefined;
+    this.#append(element(doc, 'div', 'esp-msg esp-msg-assistant esp-msg-card', buildChoiceCard(doc, card, question)));
   }
 
   offerText(label: string, text: string, copy: () => void): void {
