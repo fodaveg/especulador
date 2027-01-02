@@ -6,12 +6,16 @@ import { SPECS_FOLDER_NAME } from '../src/specs/folder';
 import { createSpecSession } from '../src/specs/session';
 
 interface Manifest {
-  capabilities: { required: PluginCapability[] };
-  network: { hosts: string[] };
+  capabilities: { required: PluginCapability[]; optional: PluginCapability[] };
 }
 
-/** El manifiesto de verdad: el host falso aplica sus permisos y sus servidores, como Hebra. */
+/** El manifiesto de verdad: el host falso aplica sus permisos, como Hebra. */
 const manifest = JSON.parse(readFileSync('hebra.json', 'utf8')) as Manifest;
+
+export const DECLARED: readonly PluginCapability[] = [
+  ...manifest.capabilities.required,
+  ...manifest.capabilities.optional
+];
 
 /**
  * `storage.device` como en Hebra: cada marco lee la copia que recibió al arrancar y escribe en
@@ -35,8 +39,7 @@ export function deviceStorage(disk: Map<string, unknown>): PluginDeviceStorage {
 
 export function makeFake(options: FakePluginApiV2Options = {}): FakePluginApiV2 {
   return createFakePluginApiV2({
-    capabilities: manifest.capabilities.required,
-    hosts: manifest.network.hosts,
+    capabilities: DECLARED,
     extensions: { device: () => deviceStorage(new Map()) },
     ...options
   });

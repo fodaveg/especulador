@@ -1,6 +1,6 @@
 /**
  * El plugin entero en marcha: `activate` de src/main.ts sobre el host falso oficial. Ese host no
- * tiene superficies, así que aquí se ponen las tres que usa el plugin, sobre happy-dom.
+ * tiene superficies, así que aquí se ponen las que usa el plugin, sobre happy-dom.
  */
 import type { HebraPluginApi, PluginCommandDefinition, PluginModalOptions, PluginMountFn, PluginViewDefinition } from 'hebra-plugin-api/v2';
 import { Window } from 'happy-dom';
@@ -38,12 +38,12 @@ export class Surface {
     button.click();
   }
 
-  fill(selector: string, value: string, event: 'input' | 'change' = 'input'): void {
+  fill(selector: string, value: string): void {
     const control = this.el.querySelector<HTMLInputElement>(selector);
     if (!control) throw new Error(`No hay ${selector}`);
     control.value = value;
     const view = this.el.ownerDocument.defaultView as unknown as { Event: typeof Event };
-    control.dispatchEvent(new view.Event(event, { bubbles: true }));
+    control.dispatchEvent(new view.Event('input', { bubbles: true }));
   }
 
   messages(kind: string): string[] {
@@ -78,9 +78,7 @@ export async function startPlugin(base: HebraPluginApi) {
   const window = new Window();
   const doc = window.document as unknown as Document;
   let view: PluginViewDefinition | undefined;
-  let mountSettings: PluginMountFn | undefined;
   const dialogs: Surface[] = [];
-  let settingsOpened = 0;
 
   const dropListeners = trackListeners(doc);
   const mountIn = (el: HTMLElement, mount: PluginMountFn): (() => void) => mount(el) ?? (() => {});
@@ -100,32 +98,22 @@ export async function startPlugin(base: HebraPluginApi) {
       view = definition;
       return () => {};
     },
-    settingsPanel(mount: PluginMountFn) {
-      mountSettings = mount;
-      return () => {};
-    },
-    openSettings() {
-      settingsOpened++;
-    },
     openModal(mount: PluginMountFn, options?: PluginModalOptions) {
       dialogs.push(surface(mount));
       return { close: () => options?.onClosed?.() };
     }
   };
   await activate({ ...base, ui } as HebraPluginApi);
-  if (!view || !mountSettings) throw new Error('El plugin no ha registrado sus superficies');
+  if (!view) throw new Error('El plugin no ha registrado su vista');
 
   const chat = new Surface(doc.body.appendChild(doc.createElement('div')));
   const mountChat = view.mount as PluginMountFn;
   let unmountChat = mountIn(chat.el, mountChat);
   const input = chat.el.querySelector<HTMLTextAreaElement>('form textarea')!;
   const idle = (): Promise<void> => until('el turno termina', () => !input.disabled);
-  const openSettings = mountSettings;
   return {
     chat,
     dialogs,
-    settingsOpened: () => settingsOpened,
-    openSettings: () => surface(openSettings),
     idle,
     /** Cierra el panel y lo vuelve a abrir. Hebra destruye el marco antes de avisar al plugin. */
     reopenChat(): void {
