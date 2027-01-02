@@ -32,8 +32,9 @@ nota se actualiza en el editor sin que David tenga que recargar.
 ### Requirement: la spec activa sigue a la nota abierta
 
 Cuando la nota activa del editor está en `especificaciones`, esa es la spec activa
-del chat (`workspace.onActiveNoteChange`). Si David abre otra cosa, se mantiene la
-última spec activa para no perder el hilo.
+del chat (`workspace.onActiveNoteChange`), sea del proyecto que sea. Si David abre otra cosa, se
+mantiene la última spec activa para no perder el hilo. Sin ninguna abierta, la barra no elige
+una por él. La barra lista todas las specs del proyecto de la nota abierta.
 
 #### Scenario: cambiar de nota
 

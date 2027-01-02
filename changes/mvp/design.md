@@ -7,15 +7,14 @@ Detalles de implementación. Lo observable está en `specs/`; aquí solo el cóm
 ```
 especulador/
   hebra.json            # apiVersion ^2.x, capabilities, network.hosts, icon
-  hebra-main.mjs        # empaquetado del plugin
+  hebra-main.mjs        # empaquetado del plugin (no se versiona)
   src/
-    main.ts             # activate(api): registra vista principal y comando «nueva spec»
-    view/               # superficie de dos columnas (spec izquierda, chat derecha plegable)
-    chat/               # UI del chat: burbujas, opciones pinchables, input
-    agent/              # bucle de entrevista sobre Soplo + catálogo cerrado de tools
-    tools/              # leer nota/enlazadas, crear spec, reescribir sección, Mermaid,
-                        # propor cambio, preguntar con opciones, exportar
-    spec/               # frontmatter, secciones, índice, Decisiones, exportación Markdown
+    main.ts             # activate(api): monta las piezas y las registra en Hebra
+    conversation.ts     # un turno cada vez: enviar, opción, reintentar, conflicto
+    spec-desk.ts        # las specs del proyecto abierto y cuál es la activa
+    agent/              # motor sobre Soplo, ajustes y catálogo cerrado de tools
+    specs/              # secciones, frontmatter, lectura y escritura, carpeta, exportación
+    ui/                 # chat, barra, tarjetas, diálogo de carpeta y ajustes
   test/                 # createFakePluginApiV2
   specs/  changes/  decisiones.md
 ```
@@ -24,26 +23,24 @@ especulador/
 
 - **Plugin 2.x aislado:** todo por la API vía `MessagePort`; la UI se pinta en superficies
   con `mount(el)` (otro `document`: nada de `instanceof HTMLElement` entre marcos).
-- **Motor:** `@fodaveg/soplo` por dependencia GitHub. `runChat` con catálogo cerrado de tools
-  y `ChatToolOutcome` `prepared` para proponer cambios sin aplicarlos.
+- **Motor:** `@fodaveg/soplo`. `runChat` con catálogo cerrado de tools; `prepared` cierra el
+  turno cuando la palabra es de la persona (una pregunta o un conflicto).
 - **Transporte:** adaptador fino que convierte `api.http.request` en el `fetch` que espera
-  `HttpTransport` (`options.fetch`). Como no hay streaming, el modelo se envuelve con
-  `streamingFromComplete`: mismo contrato de eventos, texto completo de golpe.
+  `HttpTransport` (`options.fetch`). Hebra contesta de una vez, con un
+  plazo máximo de 60 s: el SSE de Mistral llega entero.
 - **Secretos:** API key con la capacidad `secrets`; hosts del proveedor en `network.hosts`.
-- **Edición:** cada escritura del chat crea versión de Hebra antes; antes de escribir se
-  comprueba si la nota cambió fuera (`onActiveNoteChange`/topics) y, si cambió, se avisa con
-  diff y no se sobrescribe sin confirmación.
+- **Edición:** antes de escribir se compara la revisión de la nota con la que leyó el modelo;
+  si cambió, no se escribe y decide la persona (`specs/02`).
 - **Mermaid:** el chat escribe bloques ` ```mermaid ` en la nota; validación de sintaxis antes
   de insertar; el render lo hace el core de Hebra.
-- **UI:** construida nueva en la superficie (Soplo no tiene UI). Spec a la izquierda, chat
-  plegable a la derecha (~380–420 px); en iPhone/iPad el chat es hoja/pestaña.
-- **Coste:** tope configurable con `spend-cap`/`usage-meter` de Soplo.
+- **UI:** chat en la columna lateral de Hebra; la spec, en el editor (`specs/05`).
+- **Coste:** `DailyBudgetMeter` de Soplo, guardado en los ajustes del plugin.
 
 ## Dependencias
 
-- `hebra-plugin-api` (GitHub, v2.x) como devDependency para tipos y build.
-- `@fodaveg/soplo` (GitHub) como dependencia de ejecución.
-- Mermaid no se añade: lo renderiza Hebra.
+- `hebra-plugin-api` (v2.x) como devDependency para tipos y build, y `@fodaveg/soplo` como
+  dependencia de ejecución; las dos por `file:` mientras David no decida otra cosa.
+- `mermaid`, solo para validar el código antes de insertarlo: lo pinta Hebra.
 
 ## Verificación
 

@@ -1,21 +1,22 @@
 # Tasks del MVP
 
-- [ ] T1. Setup del plugin: `hebra.json` (apiVersion 2.x, capabilities `vault.read`,
-  `vault.write`, `http`, `secrets`, `editor`; `network.hosts` del proveedor), build con
+- [x] T1. Setup del plugin: `hebra.json` (apiVersion 2.x, capabilities `vault.read`,
+  `vault.write`, `http`, `secrets`, `workspace`; `network.hosts` del proveedor), build con
   `hebraShared()` y esqueleto `activate(api)`.
-- [ ] T2. Vista principal `ui.view.main`: spec a la izquierda, chat plegable a la derecha;
-  en iPhone/iPad chat como hoja. Comando «nueva spec».
-- [ ] T3. Motor: dependencia de Soplo, adaptador `api.http.request` → `fetch`, modelo con
-  `streamingFromComplete`, API key desde `secrets`, tope de gasto configurable.
-- [ ] T4. Tools de edición: leer spec activa y enlazadas, crear spec en `especificaciones`,
-  reescribir sección; versión de Hebra antes de cada escritura y aviso con diff si la nota
-  cambió fuera.
-- [ ] T5. Preguntas con 2–4 opciones + `recommended` + texto libre; registro en la sección
+- [x] T2. Chat en la columna lateral de Hebra y spec en el editor (`specs/05`). Comando
+  «nueva spec».
+- [x] T3. Motor: dependencia de Soplo, adaptador `api.http.request` → `fetch`, clave,
+  modelo y tope de gasto en los ajustes. Falta probar una llamada real a Mistral.
+- [x] T4. Tools de edición: leer spec activa y enlazadas, crear spec en `especificaciones`,
+  reescribir sección; solo se escribe sobre lo leído, y aviso con diff y tres salidas si la
+  nota cambió fuera.
+- [x] T5. Preguntas con 2–4 opciones + `recommended` + texto libre; registro en la sección
   `Decisiones` de la spec.
-- [ ] T6. Insertar/actualizar bloques Mermaid con validación previa; render por el core.
-- [ ] T7. Exportación manual a Markdown con frontmatter (spec completa o sección técnica).
-- [ ] T8. Tests con `createFakePluginApiV2` para T3–T7 y prueba manual en Mac e iPhone.
-- [ ] T9. Empaquetado instalable por URL de GitHub (`hebra.json` + `hebra-main.mjs` +
+- [x] T6. Insertar/actualizar bloques Mermaid con validación previa; render por el core.
+- [x] T7. Exportación manual a Markdown con frontmatter (spec completa o sección técnica).
+- [ ] T8. Tests con `createFakePluginApiV2` para T3–T7 (hechos) y prueba manual en Mac e iPhone
+  (pendiente).
+- [x] T9. Empaquetado instalable por URL de GitHub (`hebra.json` + `hebra-main.mjs` +
   `hebra-styles.css` si hace falta) y PR al catálogo `hebra-plugins` cuando esté estable.
 
 ## Fuera del MVP (no tasks)

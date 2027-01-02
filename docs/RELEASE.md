@@ -1,5 +1,19 @@
 # Release de especulador
 
+## 0.1.8 — SIN PUBLICAR
+
+- El chat contesta: host europeo declarado, modelo con precio, clave y tope en los ajustes.
+- Ninguna escritura pisa a la persona, conflicto con tres salidas, carpeta por proyecto y el
+  resto del repaso de la 0.1.7 (`decisiones.md`).
+- Cambia el host que se pide al instalar (`api.eu.mistral.ai`) y se quitan dos permisos.
+- Sin comprobar: la llamada real a Mistral (no hay clave en el entorno de trabajo).
+
+## 0.1.7 — PUBLICADA (1 ene 2027)
+
+- Controles alineados también en WebKit, el motor real de Hebra: el `select` ignoraba
+  `min-height` y quedaba más bajo que los botones.
+- Release firmada: https://github.com/fodaveg/especulador/releases/tag/0.1.7
+
 ## 0.1.6 — PUBLICADA (1 ene 2027)
 
 - ESP-15: norma de controles única alineada a los tokens del anfitrión. Medido en
@@ -27,10 +41,9 @@
   con `hebra.json`, `hebra-main.mjs`, `hebra-styles.css` y `hebra.json.minisig`.
 - Clave de firma: `~/.config/hebra-plugin-signing/especulador.key` (generada con
   `firmar-release-plugin.mjs --generar-clave`; sin contraseña, permisos 600).
-- PR al catálogo con la `signingKey`: https://github.com/fodaveg/hebra-plugins/pull/2
-  — **pendiente de que David lo revise y merzee**. Hasta entonces Hebra no instala
-  el plugin: verifica la firma contra el índice y «añadir por URL» está cerrado para
-  repos fuera del índice (by-url.ts).
+- PR al catálogo con la `signingKey`: https://github.com/fodaveg/hebra-plugins/pull/2,
+  integrado el 31 dic 2026. Hebra verifica la firma contra el índice, y «añadir por URL» está
+  cerrado para repos fuera de él (by-url.ts).
 - Evidencia de deploy enlazada en las tareas ESP-1…ESP-9 de Fragua.
 
 ## Reproducir el paquete
@@ -41,7 +54,7 @@ Para una release nueva: tag, `gh release create <tag> --draft` con los tres asse
 `node ~/code/hebra/scripts/firmar-release-plugin.mjs --plugin especulador --repo
 fodaveg/especulador --tag <tag>` y publicar el draft.
 
-## Limitaciones conocidas del candidato 0.1.0
+## Limitaciones conocidas
 
 - **Dependencias del repo fuente:** `@fodaveg/soplo` vive en `git.dualhand.com`
   (no existe `fodaveg/soplo` en GitHub) y `hebra-plugin-api` es público en GitHub.
@@ -50,7 +63,7 @@ fodaveg/especulador --tag <tag>` y publicar el draft.
   necesitaría publicar Soplo en GitHub o apuntar las deps a dualhand. Decisión pendiente.
 - **Bundle ~7,4 MB** por Mermaid entero (carga perezosa en runtime, pero el asset pesa).
   Optimizable post-MVP con chunks.
-- **QA manual en Hebra real (Mac e iPhone) pendiente**: instalar tras el merge del PR
-  del catálogo, configurar el secreto `mistral-api-key` y recorrer el criterio MVP
+- **QA manual en Hebra real (Mac e iPhone) pendiente**: instalar desde el catálogo,
+  poner la clave en los ajustes del plugin y recorrer el criterio MVP
   (crear spec conversando, ≥2 Mermaid, 3 decisiones pinchables, editar a mano después).
 - Sin llamada real a Mistral verificada en este entorno.

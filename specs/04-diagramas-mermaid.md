@@ -24,7 +24,7 @@ diagrama en cada versión.
 
 ### Requirement: validación antes de insertar
 
-Si el código Mermaid no es válido, el chat lo detects y no lo inserta: avisa y propone
+Si el código Mermaid no es válido, el chat lo detecta y no lo inserta: avisa y propone
 corregirlo.
 
 #### Scenario: Mermaid inválido

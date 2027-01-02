@@ -8,8 +8,7 @@ Especulador lleva el chat de specs **dentro de Hebra**, sin otro silo ni lock-in
 
 ## Qué es el MVP
 
-Un plugin 2.x de Hebra con vista de dos columnas (spec a la izquierda, chat plegable a la
-derecha) cuyo chat, con motor Soplo, entrevista a la persona y actualiza la spec en la nota
+Un plugin 2.x de Hebra con un chat en la columna lateral y la spec en el editor. El chat, con motor Soplo, entrevista a la persona y actualiza la spec en la nota
 con `vault.write`, con preguntas de opciones pinchables, diagramas Mermaid y exportación
 manual a Markdown.
 

@@ -5,23 +5,23 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 
 ## Decidido por David (31 dic 2026)
 
-- **Layout:** spec a la IZQUIERDA con el ancho principal; **chat a la DERECHA**, panel de
-  ~380–420 px **plegable**. En iPhone/iPad: documento primero y chat como hoja o pestaña.
+- **Layout:** sustituido el mismo día por ESP-10 (más abajo): chat en la columna lateral de
+  Hebra y la spec como nota normal en el editor. Vigente en `specs/05`.
 - **Integración:** plugin de Hebra contra `hebra-plugin-api` **2.x** (aislado en marco;
   plantilla en `hebra-plugin-api/template`; spec en `docs/SPEC-PLUGINS-EXTERNOS.md`).
 - **La spec vive en Hebra** como nota Markdown; el plugin escribe con `vault.write`
   (notas protegidas: `note-locked`).
 - **Diagramas:** Mermaid, ya en el core de Hebra; el plugin escribe bloques `mermaid`.
 - **Motor del chat:** `@fodaveg/soplo` 6.6.0 como lógica, transporte inyectable
-  (`options.fetch`, `src/http/transport.ts:91`) envolviendo `api.http.request`; sin streaming,
-  `streamingFromComplete` (`src/chat/from-complete.ts`).
+  (`options.fetch`) envolviendo `api.http.request`, que es petición y respuesta: el texto no
+  llega letra a letra. Servidor europeo, `api.eu.mistral.ai` (2 ene 2027).
 - **API key:** capacidad `secrets` de Hebra; hosts en `network.hosts`.
 - **1. UI del chat:** nueva en la superficie del plugin (Soplo no tiene UI); no se extrae la
   de Lumbre/Palique en el MVP.
 - **2. Privacidad:** API Mistral externa con `secrets`; lo local (`tcp`/servidor) para después.
 - **3. Alcance:** specs de **producto Y técnicas**.
-- **4. Concurrencia:** el chat detecta ediciones externas y **avisa antes de sobrescribir**;
-  versiones de Hebra como red.
+- **4. Concurrencia:** el chat detecta ediciones externas y **avisa antes de sobrescribir**
+  (`specs/02`). La API no deja crear versiones: ver «Desviaciones de implementación».
 - **5. Criterio MVP:** crear una spec desde cero conversando, con ≥2 Mermaid y 3 decisiones
   pinchables, y editarla a mano después sin que el chat la rompa.
 - **6. Plataformas del MVP:** **macOS + iPhone/iPad primero; web después** (en web `http` va
@@ -37,14 +37,14 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 
 ## Defaults fijados por el agente (escritos en la spec, salvo objeción)
 
-- Tools del chat cerradas en el MVP: leer spec activa y notas enlazadas, crear spec, reescribir
-  sección, insertar Mermaid, proponer cambio (`prepared`), preguntar con opciones, exportar.
+- Tools del chat cerradas en el MVP: el catálogo está en `specs/07`. «Proponer cambio» no se
+  llegó a hacer: el chat escribe directamente. Si hace falta, lo decide David.
 - Contexto del agente: spec activa + notas enlazadas, no todo el vault.
 - Tope de gasto configurable (Soplo ya trae `spend-cap` / `usage-meter`).
-- Versión de Hebra antes de cada escritura del chat.
 - Listas de requisitos justificadas en specs: cada requisito es objeto de trabajo.
 - Instalación por URL de GitHub; entrada en el catálogo `hebra-plugins` cuando esté estable.
-- Tests con `createFakePluginApiV2`; dependencia de Soplo por GitHub (como `hebra-plugin-api`).
+- Tests con `createFakePluginApiV2`. Soplo y `hebra-plugin-api`, de momento, por `file:`
+  (`docs/RELEASE.md`).
 
 ## Integraciones con Fragua/Lumbre: decididas (31 dic)
 
@@ -82,16 +82,18 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
   a la API de Hebra.
 - **Índice:** no se enlaza la spec nueva desde una nota índice (no hay convención fija);
   queda en la carpeta `especificaciones` y visible en el selector del plugin.
-- **Enlaces:** solo se resuelven `hebra://note/<uuid>`; los `[[wikilinks]]` no se leen en el MVP.
+- **Enlaces:** se resuelven `hebra://note/<uuid>` y `https://app.hebra.pro/note/<uuid>`; los
+  `[[wikilinks]]` no se leen en el MVP.
 - **Motor:** no se usa `streamingFromComplete` porque `MistralChat` ya implementa
   `StreamingChatModel`; la UI no pinta token a token (decisión de producto intacta).
-- **Modelo por defecto:** `mistral-small-latest`, configurable con el secreto `mistral-model`.
+- **Modelo por defecto:** `mistral-small-2603`, que se cambia en los ajustes (2 ene 2027; antes
+  era `mistral-small-latest`, sin precio en Soplo, y el tope rechazaba todos los mensajes).
 
 ## ESP-5 (31 dic 2026)
 
 - **Preguntas con opciones:** tool `preguntar_con_opciones` (2–4 opciones, `recommended`
-  por posición desde 1) con output `ESP_OPTIONS <json>` que la UI convierte en botones
-  pinchables; su status `prepared` cierra el turno a propósito (pausa hasta respuesta).
+  por posición desde 1); la pregunta llega a la pantalla como un suceso con sus datos
+  (`PersonEvent`), no como texto que haya que volver a leer; su status `prepared` cierra el turno a propósito (pausa hasta respuesta).
   Texto libre siempre disponible con el input del chat.
 - **Registro determinista:** al pinchar una opción, la UI añade la decisión a `Decisiones`
   (fecha, pregunta, opción) con `appendDecision`; el modelo NO la duplica (prompt).
@@ -115,12 +117,10 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
   la sección) y renderizar a SVG en el panel de lectura (`securityLevel: 'strict'`).
 - **Limitación conocida:** el bundle pasa a ~7,4 MB por llevar mermaid entero. A optimizar
   post-MVP (carga perezosa por chunks) si molesta en instalación o arranque.
-- **Refactor:** `saveBody` (concurrencia + transform) extraído de `saveSection`;
-  `upsertMermaidBlock` reutiliza `extractSection`/`replaceSection`.
 
 ## ESP-8 (31 dic 2026)
 
-- **Tests:** 28 tests con `node --test` sobre `createFakePluginApiV2`
+- **Tests (entonces):** 28 tests con `node --test` sobre `createFakePluginApiV2`
   (`hebra-plugin-api/v2/testing`): store (concurrencia stale/locked/redirected con
   `host.touchNote` y stubs), tools (incl. opciones y enlaces con UUIDs), exportación
   (stub de blobPut/fileCreate, que el host falso no implementa), ChatSession con modelo
@@ -214,3 +214,29 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
   contra un preview estático y en ventanas bajas recortaba el input (QA real de
   David). Desde entonces: verificar la cadena CSS completa a alturas corta y larga,
   no solo el componente aislado.
+
+## Repaso de la 0.1.7 (2 ene 2027)
+
+El chat no había contestado nunca: el manifiesto declaraba `api.mistral.ai`, Soplo llama a
+`api.eu.mistral.ai`, y el modelo por defecto no tenía precio. Los tests pasaban porque ninguno
+cruzaba el motor con el manifiesto. Decidido:
+
+- **Servidor:** el europeo, y es el único host declarado.
+- **Modelo por defecto:** `mistral-small-2603`. En los ajustes salen solo los modelos de chat de
+  Mistral servidos en Europa y con precio en Soplo: sin precio no hay tope.
+- **Ajustes:** clave (al llavero, nunca entera en pantalla), modelo y tope, con lo gastado hoy.
+  Valen desde el siguiente mensaje, sin recargar.
+- **Tope:** pasa de ser por sesión, en memoria, a ser por día (UTC) y guardado: recargar Hebra
+  lo ponía a cero.
+- **Concurrencia:** la revisión que cuenta es la que leyó el MODELO. Antes valía la última que
+  había leído el plugin, así que exportar o pinchar una opción daba por vista una edición de la
+  persona y el siguiente cambio la pisaba. El turno queda atado a la spec con la que empezó.
+- **Conflicto:** las tres salidas de `specs/02`; mientras no elija, el chat no escribe ahí.
+- **Carpeta:** la `especificaciones` del proyecto de la nota abierta; si no se sabe, se pregunta.
+  Antes se cogía la primera con ese nombre.
+- **Permisos:** fuera `editor` y `background`, que no se usaban.
+- **Tests:** un turno completo pasa por `activate`, el motor y el tope reales sobre el host falso
+  oficial, con los permisos y los hosts de `hebra.json` (`test/turn.test.ts`).
+
+Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escribirlo
+(`specs/04` dice «la persona lo acepta»; hoy se escribe directamente).

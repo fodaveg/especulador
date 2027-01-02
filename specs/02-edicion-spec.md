@@ -4,33 +4,53 @@ Cómo el chat crea y actualiza la nota de la spec en Hebra sin romper el trabajo
 
 ### Requirement: crear y actualizar con `vault.write`
 
-El chat crea specs nuevas en la carpeta `especificaciones` y actualiza secciones de las
-existentes mediante la capacidad `vault.write` de la API 2.x.
+El chat crea specs nuevas en la carpeta `especificaciones` del proyecto de la nota abierta (la
+más cercana subiendo por sus carpetas) y actualiza secciones de las existentes mediante la
+capacidad `vault.write` de la API 2.x.
 
 #### Scenario: crear spec
 
-Dado el comando «nueva spec», cuando la persona lo confirma, entonces se crea la nota en
-`especificaciones` con su frontmatter y secciones base, y queda enlazada desde el índice.
+Dado el comando «nueva spec», cuando se ejecuta, entonces se crea la nota en la
+`especificaciones` del proyecto, con su frontmatter y secciones base, y se abre en el editor.
 
-### Requirement: versión antes de cada escritura del chat
+#### Scenario: no se sabe de qué proyecto es
 
-Antes de cada escritura del chat se crea una versión de Hebra de la nota.
+Dado que no hay nota abierta, o su proyecto no tiene carpeta `especificaciones`, cuando se va
+a crear una spec, entonces se pregunta a la persona en cuál va (con la ruta de cada una) o si
+se crea. Si cancela, no se crea nada.
 
-#### Scenario: deshacer
+### Requirement: el chat solo escribe sobre el texto que ha leído
 
-Dado un cambio del chat que no gusta, cuando la persona abre el historial de la nota,
-entonces puede volver a la versión anterior a esa escritura.
+Antes de cada escritura se compara la revisión de la nota con la última que **leyó el
+modelo**. Si no la ha leído, no escribe. Lo comprueba el código, no las instrucciones del
+modelo. Las lecturas que hace el plugin por su cuenta (exportar, registrar una decisión) no
+cuentan como lectura del modelo.
+
+La API de Hebra no deja que un plugin cree versiones, así que esta es la protección; el
+historial de la nota es el que Hebra lleva por su cuenta.
+
+#### Scenario: escribir sin leer
+
+Dado una spec que el chat no ha leído, cuando intenta escribir en ella, entonces la nota no
+cambia y el chat tiene que leerla antes.
 
 ### Requirement: aviso antes de sobrescribir ediciones manuales
 
-Si la persona editó la nota fuera del chat desde la última lectura del agente
-(`onActiveNoteChange` / topics), el chat **avisa y no sobrescribe** sin confirmación.
+Si la persona editó la nota desde la última lectura del modelo, el chat **avisa y no
+sobrescribe** sin confirmación. Hasta que ella elija, no escribe nada más en esa nota.
+
+Registrar una decisión es distinto: añade una línea al texto de ese momento y no toca lo demás.
 
 #### Scenario: edición concurrente
 
 Dado que la persona editó una sección a mano mientras el chat preparaba un cambio, cuando el
 chat va a escribir, entonces muestra el aviso con el diff y opciones: mantener lo manual,
 aceptar lo del chat, o fusionar a mano. No escribe hasta que ella elija.
+
+- **Mantener lo mío**: el cambio del chat se descarta.
+- **Aceptar lo del chat**: se aplica su sección sobre el texto de ahora. Si la nota ha vuelto a
+  cambiar, no se escribe y se enseña el diff nuevo.
+- **Fusionar a mano**: se abre la nota y el texto del chat queda a la vista para copiarlo.
 
 ### Requirement: notas protegidas intactas
 
