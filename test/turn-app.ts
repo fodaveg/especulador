@@ -44,16 +44,18 @@ export interface Opening {
   body?: string;
   notes?: Record<string, string>;
   pauses?: Pauses;
+  /** Para que el host falle donde el test quiera. */
+  wrap?: (api: HebraPluginApi) => HebraPluginApi;
 }
 
 /** El plugin abierto con una spec delante. Lo que se meta en `locked` deja de poder leerse. */
-export async function open(t: TestContext, { turns = [], body = specTemplate('Pagos'), notes, pauses = {} }: Opening = {}) {
+export async function open(t: TestContext, { turns = [], body = specTemplate('Pagos'), notes, pauses = {}, wrap = (api) => api }: Opening = {}) {
   const fake = makeFake({ ai: { turns }, notes });
   const locked = new Set<string>();
   const spec = await seedSpec(fake, body);
   fake.setActiveNote({ id: spec.id, title: 'Pagos', folderId: spec.folderId } as never);
   await fake.settle();
-  const { api, files } = withFiles(withLocked(pausing(fake.api, pauses), locked));
+  const { api, files } = withFiles(wrap(withLocked(pausing(fake.api, pauses), locked)));
   const plugin = await startPlugin(api);
   t.after(() => plugin.close());
   // Ninguna petición de ningún test puede ser una que Mistral rechace.

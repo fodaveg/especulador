@@ -2,9 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPEC_INTERVIEW_MAX_ROUNDS } from '@fodaveg/soplo/tasks';
+import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import type { FakeAiTurn } from 'hebra-plugin-api/v2/testing';
 import { bodyOf, orderProblems } from './helpers';
-import { call, using, READ, rewriteCall, rewrite, ASK, open } from './turn-app';
+import { call, using, READ, rewriteCall, rewrite, ASK, open, type Pauses } from './turn-app';
 
 test('un turno que falla tras decidir y escribir no duplica la decisión al reintentar', async (t) => {
   const both = using(
@@ -73,6 +74,34 @@ for (const [tool, { turns, told }] of Object.entries(WRITES)) {
     assert.ok(sent.noteIds.length > 0);
   });
 }
+
+test('si no se puede leer la spec al contar lo escrito, se cuenta igual y llega el error del turno', async (t) => {
+  // La decisión va detrás: apuntarla obliga a releer antes de reescribir.
+  const both = using(
+    rewriteCall('Con tarjeta'),
+    call('registrar_decision', { pregunta: '¿Cobro?', respuesta: 'Sí' })
+  );
+  const pauses: Pauses = {};
+  let broken = false;
+  const wrap = (api: HebraPluginApi): HebraPluginApi => ({
+    ...api,
+    vault: {
+      ...api.vault,
+      noteRead: (id) => (broken ? Promise.reject(new Error('La biblioteca no contesta')) : api.vault.noteRead(id))
+    }
+  });
+  const { fake, plugin } = await open(t, { pauses, wrap, turns: [READ, both, { error: 'offline' }, { text: 'Vale.' }] });
+  pauses[3] = async () => void (broken = true);
+  await plugin.say('hazlo');
+  assert.match(plugin.chat.messages('error').at(-1)!, /No hay conexión/);
+  broken = false;
+  await plugin.press('Reintentar');
+
+  const [message] = fake.ai.requests.at(-1)!.items;
+  assert.ok(message!.type === 'message');
+  assert.match(message.content, /quedó hecho y guardado: Decisión registrada[^\n]*«¿Cobro\?»/);
+  assert.match(message.content, /quedó hecho y guardado: Sección «Producto» actualizada/);
+});
 
 test('una respuesta cortada o vacía se dice', async (t) => {
   const { plugin } = await open(t, { turns: [{ text: 'Empiezo y', finish: 'max_output' }, {}] });

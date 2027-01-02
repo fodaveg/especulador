@@ -1,7 +1,7 @@
 /** Escritura en la spec del turno. Ninguna pisa un cambio de la persona (`specs/store.ts`). */
 import { appendMermaidBlock, replaceMermaidBlock } from '../../specs/mermaid-block';
 import { replaceSection } from '../../specs/sections';
-import { appendDecision, createSpec, writeAsAgent } from '../../specs/store';
+import { appendDecision, createSpec, decisionRecordedText, writeAsAgent } from '../../specs/store';
 import { validateMermaid } from '../mermaid';
 import { saveOutcome } from './save-outcome';
 import { NO_ACTIVE_SPEC, textOf, unresolved, type SpecTool } from './tool';
@@ -85,7 +85,7 @@ export const recordDecision: SpecTool = {
     if (!pregunta || !respuesta) return unresolved('Faltan la pregunta o la respuesta.');
     if (!specId) return NO_ACTIVE_SPEC;
     const result = await appendDecision(api, session, specId, pregunta, respuesta);
-    return saveOutcome(result, specId, () => `Decisión registrada en la sección Decisiones: «${pregunta}».`);
+    return saveOutcome(result, specId, () => decisionRecordedText(pregunta));
   }
 };
 

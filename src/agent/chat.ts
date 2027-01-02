@@ -110,8 +110,9 @@ export class ChatSession {
   /** Lo escrito en un turno que ha fallado, para que el siguiente sepa qué está hecho y en qué spec. */
   async #tellWrites(api: Turn['api'], writes: readonly Write[]): Promise<void> {
     for (const { noteId, text } of writes) {
-      const read = await readNote(api, noteId);
-      const where = read.kind === 'ok' ? ` en la spec «${titleOrUntitled(read.note.title)}»` : '';
+      // Si no se puede leer, se cuenta sin el nombre: perder el aviso haría repetir la escritura.
+      const read = await readNote(api, noteId).catch(() => null);
+      const where = read?.kind === 'ok' ? ` en la spec «${titleOrUntitled(read.note.title)}»` : '';
       this.tellModel(`un turno falló, pero esto ya quedó hecho y guardado${where}: ${text}`, noteId);
     }
   }

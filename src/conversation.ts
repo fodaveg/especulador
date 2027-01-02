@@ -9,7 +9,7 @@ import type { Turn } from './agent/tools/tool';
 import { canRetry, errorText } from './errors';
 import { diffText } from './specs/diff';
 import { forgetConversation, type SpecConflict } from './specs/session';
-import { acceptConflict, appendDecision, discardConflict, unreadableText } from './specs/store';
+import { acceptConflict, appendDecision, decisionRecordedText, discardConflict, unreadableText } from './specs/store';
 import type { SpecDesk } from './spec-desk';
 import type { ChatScreen, MessageAction } from './ui/chat-view';
 
@@ -90,7 +90,7 @@ export class Conversation {
   async #recordDecision(turn: Turn, specId: string, pregunta: string, respuesta: string): Promise<void> {
     try {
       const result = await appendDecision(turn.api, turn.session, specId, pregunta, respuesta);
-      const { person } = saveOutcome(result, specId, () => 'Decisión registrada en la sección Decisiones.');
+      const { person } = saveOutcome(result, specId, () => decisionRecordedText(pregunta));
       if (person) this.#show(person, turn);
     } catch (error) {
       this.deps.screen.say('tool-warn', `No se ha podido registrar la decisión: ${errorText(error)}`);

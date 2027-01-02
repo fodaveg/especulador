@@ -115,6 +115,10 @@ export async function writeAsAgent(
   return result;
 }
 
+/** Con qué se cuenta que una decisión ha quedado apuntada. */
+export const decisionRecordedText = (pregunta: string): string =>
+  `Decisión registrada en la sección ${DECISIONS_SECTION}: «${pregunta}».`;
+
 /**
  * Añade una decisión (fecha, pregunta y respuesta) a la sección Decisiones. Solo añade una
  * línea al texto de ahora, así que no necesita que el modelo lo haya visto; para escribir
