@@ -1,51 +1,41 @@
 /**
- * Motor de conversación: Mistral por la red de Hebra, con el tope de gasto diario delante.
+ * Motor de conversación: la IA de Hebra (`api.ai`) con la forma del modelo en streaming de Soplo.
  *
- * Se hace uno por turno con los ajustes de ese momento: poner la clave, subir el tope o
- * cambiar de modelo vale para el siguiente mensaje, sin recargar Hebra.
+ * Cada vuelta es una petición a Hebra, que con la cuenta de la persona la resuelve con Soplo. El
+ * plugin no tiene clave ni elige modelo, tope de salida ni a quién se apunta el gasto.
  */
-import { DailyBudgetMeter, meteredStreamingChatModel, type StreamingChatModel, type UsageMeter } from '@fodaveg/soplo/core';
-import { MISTRAL_EU_BASE_URL, MistralChat } from '@fodaveg/soplo/mistral';
-import type { HebraPluginApi } from 'hebra-plugin-api/v2';
-import { createHebraFetch } from './hebra-fetch';
-import { readApiKey, type SettingsStore } from './settings';
-import type { SpendLedger } from './spend';
+import type { CompletionRequest, StreamingChatModel } from '@fodaveg/soplo/core';
+import { SPEC_INTERVIEW_TASK } from '@fodaveg/soplo/tasks';
+import type { HebraPluginApi, PluginAiItem, PluginAiRequest } from 'hebra-plugin-api/v2';
 
-export interface Motor {
-  readonly model: StreamingChatModel;
-  readonly modelName: string;
-}
+/** Lo que `runChat` exige en cada petición y aquí decide Hebra: no sale del plugin. */
+export const CHOSEN_BY_HOST = { model: 'hebra', maxOutputTokens: 0 } as const;
 
-export class MissingApiKeyError extends Error {
+export class HostWithoutAiError extends Error {
   constructor() {
-    super('Falta la clave de Mistral. Ponla en los ajustes de Especulador y vuelve a intentarlo.');
-    this.name = 'MissingApiKeyError';
+    super('Esta versión de Hebra no ofrece su IA a los plugins. Actualiza Hebra y vuelve a intentarlo.');
+    this.name = 'HostWithoutAiError';
   }
 }
 
-/**
- * El tope del día. Cada reserva relee el tope y lo gastado: el medidor de Soplo lo lee una sola
- * vez, y otra ventana puede haber gastado entretanto.
- */
-const dailyMeter = (store: SettingsStore, ledger: SpendLedger): UsageMeter => ({
-  async reserve(estimate) {
-    const { spendCapUsd } = await store.read();
-    return new DailyBudgetMeter({ dailyBudgetUsd: spendCapUsd, store: ledger.openStore() }).reserve(estimate);
-  }
-});
-
-export async function createMotor(api: HebraPluginApi, store: SettingsStore, ledger: SpendLedger): Promise<Motor> {
-  const apiKey = await readApiKey(api);
-  if (!apiKey) throw new MissingApiKeyError();
-  const { model: modelName } = await store.read();
-  const mistral = new MistralChat({
-    apiKey,
-    // El servidor europeo, que es el que declara `network.hosts` en hebra.json.
-    baseUrl: MISTRAL_EU_BASE_URL,
-    fetch: createHebraFetch(api)
-  });
+function aiRequest(request: CompletionRequest, noteIds: readonly string[]): PluginAiRequest {
+  const { systemPrompt, items, tools, toolChoice } = request;
   return {
-    model: meteredStreamingChatModel(mistral, dailyMeter(store, ledger)),
-    modelName
+    task: SPEC_INTERVIEW_TASK.id,
+    systemPrompt,
+    // El historial de este chat solo lleva texto y herramientas; Hebra rechaza cualquier otra parte.
+    items: items as PluginAiItem[],
+    ...(tools ? { tools } : {}),
+    ...(toolChoice ? { toolChoice } : {}),
+    noteIds
+  };
+}
+
+/** `noteIds` se consulta al enviar cada vuelta: una herramienta puede haber leído otra nota. */
+export function createMotor(api: HebraPluginApi, noteIds: () => readonly string[]): StreamingChatModel {
+  if (!api.has('ai')) throw new HostWithoutAiError();
+  return {
+    provider: 'hebra',
+    stream: (request, options) => api.ai.stream(aiRequest(request, noteIds()), { signal: options?.signal })
   };
 }

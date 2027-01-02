@@ -32,6 +32,7 @@ export const createSpecTool: SpecTool = {
     return {
       status: 'read',
       output: `Spec creada: «${note.title}». Es la spec activa.`,
+      noteId: note.id,
       person: { type: 'created', noteId: note.id, title: note.title }
     };
   }

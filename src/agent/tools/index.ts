@@ -17,12 +17,20 @@ export const SPEC_TOOLS: readonly SpecTool[] = [
   exportSpec
 ];
 
-/** Las herramientas atadas a un turno, como las pide Soplo; lo que va a la persona sale por `tell`. */
-export function conversationTools(turn: Turn, tell: (event: PersonEvent) => void): ConversationTool[] {
+export interface ToolListeners {
+  /** Lo que hay que contar a la persona. */
+  tell(event: PersonEvent): void;
+  /** Una nota cuyo contenido pasa a ir en la conversación. */
+  include(noteId: string): void;
+}
+
+/** Las herramientas atadas a un turno, como las pide Soplo. */
+export function conversationTools(turn: Turn, { tell, include }: ToolListeners): ConversationTool[] {
   return SPEC_TOOLS.map(({ def, run }) => ({
     def,
     async run(input) {
-      const { person, ...outcome } = await run(input, turn);
+      const { person, noteId, ...outcome } = await run(input, turn);
+      if (noteId) include(noteId);
       if (person) tell(person);
       return outcome;
     }

@@ -37,6 +37,8 @@ export interface Turn {
 
 export interface SpecToolOutcome extends ChatToolOutcome {
   readonly person?: PersonEvent;
+  /** La nota cuyo contenido entra en la conversación con este resultado. */
+  readonly noteId?: string;
 }
 
 export type ToolInput = Readonly<Record<string, unknown>>;

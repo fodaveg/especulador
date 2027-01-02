@@ -1,4 +1,4 @@
-/** Piezas de DOM que comparten la barra, el chat, las tarjetas y los ajustes. */
+/** Piezas de DOM que comparten la barra, el chat y las tarjetas. */
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Iconos Lucide (ISC) por sus trazos: un SVG que toma el color del texto. */

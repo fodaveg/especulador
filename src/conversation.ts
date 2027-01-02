@@ -6,7 +6,7 @@ import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import type { ChatSession, TurnEvent } from './agent/chat';
 import { saveOutcome } from './agent/tools/save-outcome';
 import type { Turn } from './agent/tools/tool';
-import { errorText, isFixedInSettings } from './errors';
+import { errorText } from './errors';
 import { diffText } from './specs/diff';
 import type { SpecConflict } from './specs/session';
 import { acceptConflict, appendDecision, discardConflict, UNREADABLE } from './specs/store';
@@ -85,15 +85,9 @@ export class Conversation {
     } catch (error) {
       const retry: MessageAction = {
         label: 'Reintentar',
-        afterPress: 'spent',
         run: () => void this.#exclusively(turn.specId, () => this.#runTurn(text, turn))
       };
-      const settings: MessageAction = {
-        label: 'Abrir ajustes',
-        afterPress: 'reusable',
-        run: () => this.deps.api.ui.openSettings()
-      };
-      this.deps.screen.say('error', errorText(error), ...(isFixedInSettings(error) ? [settings] : []), retry);
+      this.deps.screen.say('error', errorText(error), retry);
     }
   }
 
@@ -132,7 +126,7 @@ export class Conversation {
 
   #keepMine({ noteId, title }: SpecConflict): void {
     discardConflict(this.deps.desk.session, noteId);
-    this.deps.chat.tellModel(`en «${title}» la persona se ha quedado con su texto y ha descartado tu cambio. Léela otra vez antes de escribir.`);
+    this.deps.chat.tellModel(`en «${title}» la persona se ha quedado con su texto y ha descartado tu cambio. Léela otra vez antes de escribir.`, noteId);
     this.deps.screen.say('tool-ok', 'Se queda tu texto. El cambio del chat se descarta.');
   }
 
@@ -140,7 +134,7 @@ export class Conversation {
     const { api, desk, chat, screen } = this.deps;
     const result = await acceptConflict(api, desk.session, conflict);
     if (result.kind === 'saved') {
-      chat.tellModel(`en «${conflict.title}» la persona ha aceptado tu cambio y ya está guardado. Léela otra vez antes de escribir.`);
+      chat.tellModel(`en «${conflict.title}» la persona ha aceptado tu cambio y ya está guardado. Léela otra vez antes de escribir.`, conflict.noteId);
       screen.say('tool-ok', 'Cambio del chat guardado sobre tu texto.');
     } else if (result.kind === 'conflict') {
       screen.say('tool-warn', 'La nota ha vuelto a cambiar y no he escrito nada. Mira cómo quedaría ahora.');
@@ -154,7 +148,7 @@ export class Conversation {
   #mergeByHand({ noteId, title, proposed }: SpecConflict): void {
     const { api, desk, chat, screen } = this.deps;
     discardConflict(desk.session, noteId);
-    chat.tellModel(`en «${title}» la persona va a fusionar tu cambio a mano. Léela otra vez antes de escribir.`);
+    chat.tellModel(`en «${title}» la persona va a fusionar tu cambio a mano. Léela otra vez antes de escribir.`, noteId);
     desk.open(noteId);
     screen.offerText('Así quedaría con el cambio del chat. Copia lo que quieras a la nota:', proposed, () =>
       void api.clipboard.writeText(proposed).then(

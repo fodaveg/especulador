@@ -7,11 +7,9 @@ import { button, element, icon, isSpent, listen, spend, type IconName } from './
 
 export type MessageKind = 'user' | 'assistant' | 'tool-ok' | 'tool-warn' | 'error';
 
-/** Un botón dentro de un mensaje. */
+/** Un botón dentro de un mensaje: vale una sola vez; si vuelve a hacer falta, llega otro mensaje. */
 export interface MessageAction {
   readonly label: string;
-  /** `spent`: vale una sola vez; si vuelve a hacer falta, llega otro mensaje. */
-  readonly afterPress: 'spent' | 'reusable';
   run(): void;
 }
 
@@ -107,9 +105,9 @@ export class ChatView implements ChatScreen {
 
   #actionRow(actions: readonly MessageAction[]): HTMLElement {
     const doc = this.root.ownerDocument;
-    const buttons = actions.map(({ label, afterPress, run }) => {
+    const buttons = actions.map(({ label, run }) => {
       const onClick = (): void => {
-        if (afterPress === 'spent') spend(el);
+        spend(el);
         run();
       };
       const el = button(doc, 'esp-button', onClick, label);

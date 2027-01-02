@@ -21,6 +21,7 @@ export const readActiveSpec: SpecTool = {
     return {
       status: 'read',
       output: read.note.body,
+      noteId: specId,
       person: { type: 'done', text: `He leído «${read.note.title}».` }
     };
   }
@@ -56,6 +57,7 @@ export const readLinkedNote: SpecTool = {
     return {
       status: 'read',
       output: excerpt(linked.note.body),
+      noteId: id,
       person: { type: 'done', text: `He leído la nota enlazada «${linked.note.title}».` }
     };
   }

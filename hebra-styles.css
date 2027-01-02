@@ -9,7 +9,7 @@
    ALTURA: la pone src/ui/panel-size.ts en el root. Los mensajes scrollean dentro
    y el input queda siempre abajo. */
 
-/* Lo común a las tres superficies del plugin: el chat, los ajustes y el diálogo. */
+/* Lo común a las dos superficies del plugin: el chat y el diálogo. */
 .esp-surface {
   color: var(--ink, CanvasText);
   font-family: var(--text, var(--ui, inherit));
@@ -46,8 +46,7 @@
 .esp-select,
 .esp-toolbar-button,
 .esp-button,
-.esp-chat-input,
-.esp-input {
+.esp-chat-input {
   box-sizing: border-box;
 }
 
@@ -238,10 +237,6 @@
   transition-timing-function: ease-out;
 }
 
-.esp-button[hidden] {
-  display: none;
-}
-
 .esp-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -269,8 +264,7 @@
   border-block-start: 1px solid var(--soft-line, var(--line, #0002));
 }
 
-.esp-chat-input,
-.esp-input {
+.esp-chat-input {
   flex: 1 1 auto;
   min-width: 0;
   resize: none;
@@ -292,8 +286,7 @@
   caret-color: var(--accent, Highlight);
 }
 
-.esp-chat-input::placeholder,
-.esp-input::placeholder {
+.esp-chat-input::placeholder {
   color: var(--muted, GrayText);
   opacity: 1;
 }
@@ -336,40 +329,9 @@
   margin-block: var(--space-2, 8px);
 }
 
-/* ---- Ajustes y diálogo ---- */
+/* ---- Diálogo ---- */
 .esp-dialog {
   padding: var(--space-3, 12px);
-}
-
-.esp-settings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4, 16px);
-}
-
-.esp-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1, 4px);
-}
-
-.esp-field p,
-.esp-settings-status {
-  margin: 0;
-}
-
-.esp-field-label {
-  font-weight: 600;
-}
-
-.esp-field-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2, 8px);
-}
-
-.esp-field-row .esp-input {
-  flex: 1 1 12rem;
 }
 
 .esp-options-list {
@@ -407,8 +369,7 @@
   .esp-select,
   .esp-toolbar-button,
   .esp-button,
-  .esp-chat-input,
-  .esp-input {
+  .esp-chat-input {
     min-height: var(--hit-touch, 44px);
   }
 
@@ -421,8 +382,7 @@
   }
 
   /* 16 px solo con el dedo: por debajo, iOS hace zoom al enfocar el campo. */
-  .esp-chat-input,
-  .esp-input {
+  .esp-chat-input {
     font-size: var(--type-ui-field-touch, 1rem);
   }
 }
