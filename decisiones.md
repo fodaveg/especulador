@@ -24,7 +24,8 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - **5. Criterio MVP:** crear una spec desde cero conversando, con ≥2 Mermaid y 3 decisiones
   pinchables, y editarla a mano después sin que el chat la rompa.
 - **6. Plataformas del MVP:** **macOS + iPhone/iPad primero; web después** (en web `http` va
-  por un relé limitado a hosts exactos de `network.hosts`). Confirmado por David.
+  por un relé limitado a hosts exactos de `network.hosts`). Confirmado por David. (Lo de `http` y
+  `network.hosts`, sustituido por ESP-16: el plugin ya no sale a la red.)
 - **7. Usuarios:** el plugin es **para cada cuenta de usuario** (cada instalación de Hebra con
   su vault y sus specs). No hay colaboración en vivo entre usuarios en el MVP. Aclarado por
   David: no se refiere a varios usuarios en el mismo PC.
@@ -59,6 +60,7 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 ## Huecos técnicos abiertos (menores)
 
 - Streaming real del chat: `http` de Hebra es request/response; sin token a token en el MVP.
+  (Sustituido por ESP-16: el turno llega por `api.ai`; el chat sigue pintando por vueltas.)
 - Permisos por carpeta: `vault.write` es por capacidad; verificar en §8 de
   `SPEC-PLUGINS-EXTERNOS.md` si se puede limitar a `especificaciones/`.
 
@@ -258,6 +260,9 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
   anteriores. Hebra solo comprueba las declaradas.
 - **Conversación nueva:** un botón de la barra borra el historial, lo leído y los conflictos sin
   resolver. Es la salida cuando una nota ya leída pasa a estar excluida (`note_excluded`).
+- **Historial:** cada turno se cierra con un mensaje del asistente (Mistral no admite el de la
+  persona tras el resultado de una herramienta) y se recorta por turnos enteros a 256 KiB y 256
+  mensajes. Si un turno falla, el siguiente sabe lo que sí quedó guardado.
 - **Datos antiguos:** modelo, tope y gasto se borran al arrancar. La clave queda en el llavero del
   dispositivo: borrarla exigiría seguir pidiendo `secrets`.
 

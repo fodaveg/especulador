@@ -1,5 +1,8 @@
 # Tasks del MVP
 
+> Sustituido por ESP-16 (0.2.0, `decisiones.md`) lo que este documento dice de la clave, `http`,
+> `network.hosts`, los ajustes y el tope de gasto. Se conserva como histórico del MVP.
+
 - [x] T1. Setup del plugin: `hebra.json` (apiVersion 2.x, capabilities `vault.read`,
   `vault.write`, `http`, `secrets`, `workspace`; `network.hosts` del proveedor), build con
   `hebraShared()` y esqueleto `activate(api)`.

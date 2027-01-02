@@ -64,15 +64,15 @@ ese turno va a la primera.
 ### Requirement: coste acotado y errores visibles
 
 El plugin no tiene ajustes. El cupo, el modelo y quién puede usar la IA los decide Hebra con la
-cuenta de la persona. Los fallos se muestran en castellano, con opción de reintento, y no borran
-lo ya escrito.
+cuenta de la persona. Los fallos se muestran en castellano y no borran lo ya escrito. Llevan
+«Reintentar» los que repitiendo pueden salir bien.
 
 #### Scenario: la IA no está disponible para esta persona
 
 Dado que no hay cuenta conectada, que la IA está apagada en la organización, que el cupo de hoy
 está agotado o que una nota de la conversación está en una carpeta excluida, cuando la persona
-escribe, entonces el chat dice cuál de esas causas es y, con el cupo, cuándo se renueva si
-Hebra lo sabe.
+escribe, entonces el chat dice cuál de esas causas es, qué nota si es una excluida y, con el cupo,
+cuándo se renueva si Hebra lo sabe.
 
 #### Scenario: conversación nueva
 
@@ -84,4 +84,10 @@ siguiente petición no lleva nada de lo anterior. Las notas no cambian.
 
 Dado un fallo de red a mitad de entrevista, cuando ocurre, entonces se muestra el error con
 reintento y lo escrito hasta ese momento se conserva. «Reintentar» repite ese mismo turno, en
-su misma spec, sin volver a registrar la decisión que lo originó.
+su misma spec, sin volver a registrar la decisión que lo originó. Lo que el turno fallido dejó
+guardado se le dice a la IA, para que no lo repita.
+
+#### Scenario: conversación larga
+
+Dado una conversación que no cabe en una petición, cuando la persona escribe, entonces se dejan
+atrás los turnos más antiguos enteros y el chat vuelve a leer la spec antes de escribir en ella.

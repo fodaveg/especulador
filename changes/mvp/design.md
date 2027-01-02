@@ -1,5 +1,8 @@
 # Diseño técnico del MVP
 
+> Sustituido por ESP-16 (0.2.0, `decisiones.md`) lo que este documento dice de la clave, `http`,
+> `network.hosts`, los ajustes y el tope de gasto. Se conserva como histórico del MVP.
+
 Detalles de implementación. Lo observable está en `specs/`; aquí solo el cómo.
 
 ## Estructura del repo
