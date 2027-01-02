@@ -54,7 +54,7 @@ function pathOf(folders: readonly PluginFolder[], id: string, rootId: string): s
     const { parentId }: PluginFolder = folder;
     folder = folders.find((entry) => entry.id === parentId);
   }
-  return names.join(' / ') || 'Raíz de la biblioteca';
+  return names.join(' / ') || 'la raíz de la biblioteca';
 }
 
 export class SpecsFolder {

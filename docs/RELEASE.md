@@ -5,6 +5,8 @@
 - El chat contesta: host europeo declarado, modelo con precio, clave y tope en los ajustes.
 - Ninguna escritura pisa a la persona, conflicto con tres salidas, carpeta por proyecto y el
   resto del repaso de la 0.1.7 (`decisiones.md`).
+- Icono `compass` (Hebra no tiene `sparkles` y pintaba un hueco) y desplegable, errores y opciones
+  largas con su espacio.
 - Cambia el host que se pide al instalar (`api.eu.mistral.ai`) y se quitan dos permisos.
 - Sin comprobar: la llamada real a Mistral (no hay clave en el entorno de trabajo).
 

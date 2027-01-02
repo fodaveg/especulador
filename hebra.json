@@ -13,7 +13,7 @@
   ],
   "main": "hebra-main.mjs",
   "styles": "hebra-styles.css",
-  "icon": "sparkles",
+  "icon": "compass",
   "capabilities": {
     "required": [
       "vault.read",
@@ -30,8 +30,8 @@
   },
   "shared": {},
   "files": {
-    "hebra-main.mjs": "sha256:22815727a0a85754e20f82e7eabf70d775a6fbe77468c695b639541d466937dd",
-    "hebra-styles.css": "sha256:3b6f5e211931fa0243921537e7ab5ef95d3b17967cb3ee0d48d6aa42945d5b8e"
+    "hebra-main.mjs": "sha256:8be9436da9e99851d2b3e42219acdd7b1baa1f1b64055a40ad4bb4578583c68f",
+    "hebra-styles.css": "sha256:ba469e8324feb02ce4df1dd8dc157ca429a758c69fb0919c066086f3955c5681"
   },
   "ageRating": "4+"
 }

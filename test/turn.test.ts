@@ -64,7 +64,8 @@ test('sin clave lo dice; puesta en los ajustes, sirve al reintentar sin recargar
   await plugin.say('hola');
   assert.match(plugin.chat.messages('error')[0], /Falta la clave/);
   plugin.chat.click('Abrir ajustes');
-  assert.equal(plugin.settingsOpened(), 1);
+  plugin.chat.click('Abrir ajustes');
+  assert.equal(plugin.settingsOpened(), 2, 'se pueden volver a abrir si se cerraron sin poner la clave');
 
   const settings = plugin.openSettings();
   settings.fill('input[type=password]', `  ${KEY}\n`);

@@ -97,7 +97,7 @@ export async function activate(api: HebraPluginApi): Promise<void> {
   api.ui.registerView({
     id: 'especulador-chat',
     title: 'Especulador',
-    icon: 'sparkles',
+    icon: 'compass',
     placement: 'column',
     ...(fill ? { fit: 'fill' as const } : {}),
     mount(el) {

@@ -85,9 +85,14 @@ export class Conversation {
     } catch (error) {
       const retry: MessageAction = {
         label: 'Reintentar',
+        afterPress: 'spent',
         run: () => void this.#exclusively(turn.specId, () => this.#runTurn(text, turn))
       };
-      const settings: MessageAction = { label: 'Abrir ajustes', run: () => this.deps.api.ui.openSettings() };
+      const settings: MessageAction = {
+        label: 'Abrir ajustes',
+        afterPress: 'reusable',
+        run: () => this.deps.api.ui.openSettings()
+      };
       this.deps.screen.say('error', errorText(error), ...(isFixedInSettings(error) ? [settings] : []), retry);
     }
   }

@@ -97,6 +97,8 @@
   justify-content: center;
   min-width: var(--hit-pointer, 32px);
   min-height: var(--hit-pointer, 32px);
+  /* La hoja base de Hebra da relleno a todo botón: con él, dos iconos aplastan el desplegable. */
+  padding: 0;
   font: inherit;
   color: var(--ink, CanvasText);
   background: var(--panel, Canvas);
@@ -184,6 +186,11 @@
   border-radius: var(--radius-control, 8px);
 }
 
+.esp-msg-text {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .esp-msg-icon {
   width: 14px;
   height: 14px;
@@ -193,6 +200,10 @@
 .esp-msg-tool-ok .esp-msg-icon,
 .esp-msg-tool-warn .esp-msg-icon {
   margin-block-start: 1px;
+}
+
+.esp-msg-error .esp-msg-icon {
+  margin-block-start: 3px;
 }
 
 .esp-msg-tool-ok {
@@ -209,7 +220,7 @@
   max-width: 100%;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   column-gap: var(--space-2, 8px);
   row-gap: var(--space-1, 4px);
   border: 1px solid var(--danger, #c0392b);
@@ -251,8 +262,8 @@
 .esp-msg-actions {
   display: flex;
   flex-wrap: wrap;
+  flex: 1 1 100%;
   gap: var(--space-2, 8px);
-  margin-inline-start: auto;
 }
 
 .esp-chat-status {
@@ -382,6 +393,8 @@
 
 .esp-option {
   justify-content: flex-start;
+  /* Una opción larga ocupa varias líneas: que no toquen el borde. */
+  padding-block: var(--space-1, 4px);
   text-align: start;
 }
 
