@@ -9,7 +9,7 @@ import type { Turn } from './agent/tools/tool';
 import { errorText, isFixedInSettings } from './errors';
 import { diffText } from './specs/diff';
 import type { SpecConflict } from './specs/session';
-import { acceptConflict, appendDecision, discardConflict } from './specs/store';
+import { acceptConflict, appendDecision, discardConflict, UNREADABLE } from './specs/store';
 import type { SpecDesk } from './spec-desk';
 import type { ChatScreen, MessageAction } from './ui/chat-view';
 
@@ -147,7 +147,7 @@ export class Conversation {
       this.#askAbout(result.conflict);
     } else {
       discardConflict(desk.session, conflict.noteId);
-      screen.say('tool-warn', 'La spec está protegida o ya no existe: el cambio del chat no se ha guardado.');
+      screen.say('tool-warn', `${UNREADABLE[result.kind]} El cambio del chat no se ha guardado.`);
     }
   }
 

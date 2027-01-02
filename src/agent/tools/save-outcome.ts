@@ -1,11 +1,6 @@
 /** Qué se dice al modelo y a la persona según cómo haya acabado una escritura. */
-import type { SaveResult, UnreadableKind } from '../../specs/store';
+import { UNREADABLE, type SaveResult } from '../../specs/store';
 import { done, problem, unresolved, type SpecToolOutcome } from './tool';
-
-export const UNREADABLE: Readonly<Record<UnreadableKind, string>> = {
-  locked: 'La spec está protegida en Hebra: no se puede leer ni modificar.',
-  missing: 'La spec ya no existe.'
-};
 
 type Saved = Extract<SaveResult, { kind: 'saved' }>;
 type Outcomes = { [Kind in SaveResult['kind']]: (result: Extract<SaveResult, { kind: Kind }>) => SpecToolOutcome };

@@ -4,7 +4,8 @@
  * orden en que pasan; el texto no llega letra a letra, sino entero al cerrar cada vuelta.
  */
 import { isTruncatingEnd, runChat, type ChatEnd } from '@fodaveg/soplo/chat';
-import type { ModelItem } from '@fodaveg/soplo/core';
+import type { ModelItem, StreamingChatModel } from '@fodaveg/soplo/core';
+import { deliverReads, forgetReads, type SpecSession } from '../specs/session';
 import type { Motor } from './motor';
 import { systemPrompt } from './prompt';
 import { conversationTools } from './tools';
@@ -21,6 +22,15 @@ const TRUNCATED: TurnEvent = {
   text: 'La respuesta se ha cortado por larga. Pide que siga, o que lo haga por partes.'
 };
 const NO_ANSWER: TurnEvent = { type: 'problem', text: 'Mistral ha terminado sin contestar nada. Prueba a decirlo de otra forma.' };
+
+/** `model`; cada petición lleva dentro todo lo leído, así que al salir el modelo ya lo ha visto. */
+const deliveringReads = (model: StreamingChatModel, session: SpecSession): StreamingChatModel => ({
+  provider: model.provider,
+  stream(request, options) {
+    deliverReads(session);
+    return model.stream(request, options);
+  }
+});
 
 export class ChatSession {
   readonly #items: ModelItem[] = [];
@@ -46,7 +56,7 @@ export class ChatSession {
       this.#items.push(message, ...end.items);
       this.#news = [];
     } catch (error) {
-      turn.session.seen.clear();
+      forgetReads(turn.session);
       throw error;
     }
   }
@@ -68,7 +78,8 @@ export class ChatSession {
     const specTitle = turn.specId ? ((await turn.api.vault.noteRead(turn.specId))?.title ?? null) : null;
     const tools = conversationTools(turn, (event) => waiting.push(event));
     const request = { model: motor.modelName, systemPrompt: systemPrompt(specTitle), items, maxOutputTokens: MAX_OUTPUT_TOKENS };
-    for await (const event of runChat({ model: motor.model, tools }, request, { maxRounds: MAX_ROUNDS })) {
+    const model = deliveringReads(motor.model, turn.session);
+    for await (const event of runChat({ model, tools }, request, { maxRounds: MAX_ROUNDS })) {
       if (event.type === 'text_delta') text += event.delta;
       else if (event.type === 'chat_end') end = event;
       else if (event.type === 'tool_result') yield* flush();

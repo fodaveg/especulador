@@ -32,11 +32,42 @@ export interface SpecSession {
   activeId: string | null;
   /** La última revisión de cada nota que HA LEÍDO EL MODELO, no la última que ha leído el plugin. */
   readonly seen: Map<string, PluginNoteRevision>;
+  /** Lecturas que todavía no le han llegado: salen hacia él en la próxima petición. */
+  readonly unsent: Map<string, PluginNoteRevision>;
   readonly conflicts: Map<string, SpecConflict>;
 }
 
 export function createSpecSession(): SpecSession {
-  return { activeId: null, seen: new Map(), conflicts: new Map() };
+  return { activeId: null, seen: new Map(), unsent: new Map(), conflicts: new Map() };
+}
+
+/** El cuerpo entero de `note` va en la próxima petición al modelo. */
+export function queueRead(session: SpecSession, note: ReadableNote): void {
+  session.unsent.set(note.id, note.revision);
+}
+
+/** Sale una petición con todo lo leído: desde ahora el modelo lo ha visto. */
+export function deliverReads(session: SpecSession): void {
+  for (const [id, revision] of session.unsent) session.seen.set(id, revision);
+  session.unsent.clear();
+}
+
+/** El modelo conoce el texto `revision` porque lo ha escrito él; una lectura anterior ya no cuenta. */
+export function markWritten(session: SpecSession, noteId: string, revision: PluginNoteRevision): void {
+  session.seen.set(noteId, revision);
+  session.unsent.delete(noteId);
+}
+
+/** El modelo tiene que volver a leer la nota antes de escribir en ella. */
+export function requireReread(session: SpecSession, noteId: string): void {
+  session.seen.delete(noteId);
+  session.unsent.delete(noteId);
+}
+
+/** El turno ha fallado y sus lecturas no quedan en el historial. */
+export function forgetReads(session: SpecSession): void {
+  session.seen.clear();
+  session.unsent.clear();
 }
 
 export const sameRevision = (a: PluginNoteRevision, b: PluginNoteRevision): boolean =>

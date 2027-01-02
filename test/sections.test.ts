@@ -49,10 +49,11 @@ test('un diagrama con «$&» se guarda tal cual', () => {
   assert.ok(replaceMermaidBlock(body, 'Técnico', code).body.includes(code));
 });
 
-test('diffText marca solo lo que cambia y dice cuánto se calla', () => {
+test('diffText marca solo lo que cambia y lo enseña entero', () => {
   assert.equal(diffText('a\nb\nc', 'a\nX\nc'), '- b\n+ X');
-  const long = Array.from({ length: 100 }, (_, index) => `línea ${index}`).join('\n');
-  assert.match(diffText('', long), /… y 41 líneas más$/);
+  const long = (word: string) => Array.from({ length: 70 }, (_, index) => `${word} ${index}`);
+  const diff = diffText(long('antes').join('\n'), long('después').join('\n')).split('\n');
+  assert.deepEqual(diff, [...long('- antes'), ...long('+ después')]);
 });
 
 test('linkedNoteIds reconoce las dos formas de enlace y no repite', () => {

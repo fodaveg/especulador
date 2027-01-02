@@ -24,7 +24,8 @@ se crea. Si cancela, no se crea nada.
 Antes de cada escritura se compara la revisión de la nota con la última que **leyó el
 modelo**. Si no la ha leído, no escribe. Lo comprueba el código, no las instrucciones del
 modelo. Las lecturas que hace el plugin por su cuenta (exportar, registrar una decisión) no
-cuentan como lectura del modelo.
+cuentan como lectura del modelo. Una lectura cuenta cuando sale hacia el modelo la petición que
+la lleva: si en la misma respuesta pide leer y escribir, no se escribe.
 
 La API de Hebra no deja que un plugin cree versiones, así que esta es la protección; el
 historial de la nota es el que Hebra lleva por su cuenta.
@@ -40,6 +41,7 @@ Si la persona editó la nota desde la última lectura del modelo, el chat **avis
 sobrescribe** sin confirmación. Hasta que ella elija, no escribe nada más en esa nota.
 
 Registrar una decisión es distinto: añade una línea al texto de ese momento y no toca lo demás.
+Después, el modelo tiene que volver a leer la nota antes de escribir en ella.
 
 #### Scenario: edición concurrente
 

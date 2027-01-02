@@ -2,11 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import { extractSection, replaceSection } from '../src/specs/sections';
-import { createSpecSession, type SpecEdit } from '../src/specs/session';
-import { appendDecision, listSpecs, markSeen, readNote, specTemplate, writeAsAgent } from '../src/specs/store';
+import { createSpecSession, deliverReads, queueRead, type ReadableNote, type SpecEdit, type SpecSession } from '../src/specs/session';
+import { appendDecision, listSpecs, readNote, specTemplate, writeAsAgent } from '../src/specs/store';
 import { bodyOf, makeFake, seedSpec } from './helpers';
 
 const edit: SpecEdit = (body) => replaceSection(body, 'Producto', 'Del chat');
+
+function modelReads(session: SpecSession, note: ReadableNote): void {
+  queueRead(session, note);
+  deliverReads(session);
+}
 
 async function seenSpec() {
   const fake = makeFake();
@@ -14,17 +19,48 @@ async function seenSpec() {
   const session = createSpecSession();
   const read = await readNote(fake.api, spec.id);
   assert.ok(read.kind === 'ok');
-  markSeen(session, read.note);
+  modelReads(session, read.note);
   return { fake, spec, session };
 }
 
 test('writeAsAgent puede escribir dos veces seguidas sin volver a leer', async () => {
   const { fake, spec, session } = await seenSpec();
-  assert.deepEqual(await writeAsAgent(fake.api, session, spec.id, edit), { kind: 'saved', found: true });
+  const first = await writeAsAgent(fake.api, session, spec.id, edit);
+  assert.ok(first.kind === 'saved' && first.found);
   const second = await writeAsAgent(fake.api, session, spec.id, (body) => replaceSection(body, 'Técnico', 'Otro'));
   assert.equal(second.kind, 'saved');
   const body = await bodyOf(fake, spec.id);
   assert.ok(body.includes('Del chat') && body.includes('Otro'));
+});
+
+test('una lectura que todavía no ha salido hacia el modelo no le deja escribir', async () => {
+  const fake = makeFake();
+  const spec = await seedSpec(fake, specTemplate('Mi spec'));
+  const session = createSpecSession();
+  const read = await readNote(fake.api, spec.id);
+  assert.ok(read.kind === 'ok');
+  queueRead(session, read.note);
+  assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'unseen');
+  deliverReads(session);
+  assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'saved');
+});
+
+test('leer y escribir dos veces en la misma respuesta no inventa un conflicto después', async () => {
+  const { fake, spec, session } = await seenSpec();
+  const read = await readNote(fake.api, spec.id);
+  assert.ok(read.kind === 'ok');
+  queueRead(session, read.note);
+  assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'saved');
+  deliverReads(session);
+  assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'saved');
+});
+
+test('tras registrar una decisión hay que volver a leer: el modelo no puede borrarla sin verla', async () => {
+  const { fake, spec, session } = await seenSpec();
+  await appendDecision(fake.api, session, spec.id, '¿Color?', 'Azul');
+  const erase: SpecEdit = (body) => replaceSection(body, 'Decisiones', 'Ninguna');
+  assert.equal((await writeAsAgent(fake.api, session, spec.id, erase)).kind, 'unseen');
+  assert.ok((await bodyOf(fake, spec.id)).includes('Azul'));
 });
 
 test('con un conflicto sin resolver, el modelo no escribe aunque vuelva a leer', async () => {
@@ -33,7 +69,7 @@ test('con un conflicto sin resolver, el modelo no escribe aunque vuelva a leer',
   assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'conflict');
   const read = await readNote(fake.api, spec.id);
   assert.ok(read.kind === 'ok');
-  markSeen(session, read.note);
+  modelReads(session, read.note);
   assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'pending');
   assert.equal(await bodyOf(fake, spec.id), '# A mano\n');
 });

@@ -4,11 +4,10 @@
  */
 import type { HebraPluginApi, PluginNoteListItem } from 'hebra-plugin-api/v2';
 import type { Turn } from './agent/tools/tool';
-import { UNREADABLE } from './agent/tools/save-outcome';
 import { exportToVaultFile } from './specs/export';
 import type { SpecsFolder } from './specs/folder';
 import type { SpecSession } from './specs/session';
-import { createSpec, listSpecs, readNote } from './specs/store';
+import { createSpec, listSpecs, readNote, UNREADABLE } from './specs/store';
 
 export class SpecDesk {
   #titles = new Map<string, string>();

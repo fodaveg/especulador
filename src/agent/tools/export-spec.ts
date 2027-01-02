@@ -1,8 +1,7 @@
 /** Exportación a Markdown desde el chat (specs/06). */
 import { EXPORT_SCOPES, exportToVaultFile, isExportScope } from '../../specs/export';
-import { readNote } from '../../specs/store';
+import { readNote, UNREADABLE } from '../../specs/store';
 import { errorText } from '../../errors';
-import { UNREADABLE } from './save-outcome';
 import { done, NO_ACTIVE_SPEC, problem, unresolved, type SpecTool } from './tool';
 
 export const exportSpec: SpecTool = {

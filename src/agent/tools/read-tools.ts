@@ -1,7 +1,7 @@
 /** Lectura, acotada a la spec del turno y a las notas que esta enlaza (specs/01). */
 import { linkedNoteIds } from '../../specs/links';
-import { markSeen, readNote } from '../../specs/store';
-import { UNREADABLE } from './save-outcome';
+import { queueRead } from '../../specs/session';
+import { readNote, UNREADABLE } from '../../specs/store';
 import { NO_ACTIVE_SPEC, problem, textOf, unresolved, type SpecTool } from './tool';
 
 const MAX_LINKED_BODY_CHARS = 8000;
@@ -17,7 +17,7 @@ export const readActiveSpec: SpecTool = {
     if (!specId) return NO_ACTIVE_SPEC;
     const read = await readNote(api, specId);
     if (read.kind !== 'ok') return problem(UNREADABLE[read.kind]);
-    markSeen(session, read.note);
+    queueRead(session, read.note);
     return {
       status: 'read',
       output: read.note.body,

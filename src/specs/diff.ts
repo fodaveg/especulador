@@ -1,6 +1,4 @@
-const MAX_LINES = 60;
-
-/** Diff mínimo por líneas: recorta el principio y el final comunes y marca el medio con -/+. */
+/** Diff mínimo por líneas, entero: recorta el principio y el final comunes y marca el medio con -/+. */
 export function diffText(oldBody: string, newBody: string): string {
   const before = oldBody.split('\n');
   const after = newBody.split('\n');
@@ -14,7 +12,5 @@ export function diffText(oldBody: string, newBody: string): string {
     ...before.slice(prefix, before.length - suffix).map((line) => `- ${line}`),
     ...after.slice(prefix, after.length - suffix).map((line) => `+ ${line}`)
   ];
-  if (lines.length === 0) return '(sin cambios de texto)';
-  if (lines.length <= MAX_LINES) return lines.join('\n');
-  return [...lines.slice(0, MAX_LINES), `… y ${lines.length - MAX_LINES} líneas más`].join('\n');
+  return lines.length === 0 ? '(sin cambios de texto)' : lines.join('\n');
 }

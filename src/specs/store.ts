@@ -8,10 +8,12 @@
  * - Todo guardado lleva la revisión leída; si choca, Hebra deja una copia y aquí queda
  *   también como conflicto.
  */
-import type { HebraPluginApi, PluginNote, PluginNoteListItem } from 'hebra-plugin-api/v2';
+import type { HebraPluginApi, PluginNote, PluginNoteListItem, PluginNoteRevision } from 'hebra-plugin-api/v2';
 import { frontmatter } from './frontmatter';
 import { appendBlock, editSection } from './sections';
 import {
+  markWritten,
+  requireReread,
   sameRevision,
   type ReadableNote,
   type SpecConflict,
@@ -23,16 +25,27 @@ const PAGE_SIZE = 200;
 const DECISIONS_SECTION = 'Decisiones';
 
 export type UnreadableKind = 'locked' | 'missing';
+
+/** Por qué no se puede usar una spec, dicho para la persona y para el modelo. */
+export const UNREADABLE: Readonly<Record<UnreadableKind, string>> = {
+  locked: 'La spec está protegida en Hebra: no se puede leer ni modificar.',
+  missing: 'La spec ya no existe.'
+};
+
 export type ReadResult = { kind: 'ok'; note: ReadableNote } | { kind: UnreadableKind };
 
+/** Cómo acaba un guardado que ya se ha decidido hacer. */
+export type WriteResult =
+  | { kind: 'saved'; found: boolean; revision: PluginNoteRevision }
+  | { kind: 'conflict'; conflict: SpecConflict }
+  | { kind: UnreadableKind };
+
 export type SaveResult =
-  | { kind: 'saved'; found: boolean }
+  | WriteResult
   /** El modelo todavía no ha leído la nota. */
   | { kind: 'unseen' }
-  | { kind: 'conflict'; conflict: SpecConflict }
   /** Ya había un conflicto sin resolver en la nota. */
-  | { kind: 'pending' }
-  | { kind: UnreadableKind };
+  | { kind: 'pending' };
 
 /** Todas las notas de la carpeta de especificaciones. */
 export async function listSpecs(api: HebraPluginApi, folderId: string): Promise<PluginNoteListItem[]> {
@@ -46,7 +59,7 @@ export async function listSpecs(api: HebraPluginApi, folderId: string): Promise<
   return specs;
 }
 
-/** Lee una nota para el plugin. No cuenta como vista por el modelo: eso es `markSeen`. */
+/** Lee una nota para el plugin. No cuenta como vista por el modelo: eso es `queueRead`. */
 export async function readNote(api: HebraPluginApi, id: string): Promise<ReadResult> {
   const note = await api.vault.noteRead(id);
   if (!note) return { kind: 'missing' };
@@ -55,11 +68,6 @@ export async function readNote(api: HebraPluginApi, id: string): Promise<ReadRes
 }
 
 const isReadable = (note: PluginNote): note is ReadableNote => !note.locked && note.body != null;
-
-/** El modelo acaba de recibir el cuerpo entero de `note`. */
-export function markSeen(session: SpecSession, note: ReadableNote): void {
-  session.seen.set(note.id, note.revision);
-}
 
 export function specTemplate(title: string, summary = ''): string {
   const sections = ['## Producto', '## Técnico', `## ${DECISIONS_SECTION}`];
@@ -77,7 +85,7 @@ export async function createSpec(
 ): Promise<PluginNote> {
   const note = await api.vault.noteCreate({ folderId, body: specTemplate(title, summary) });
   session.activeId = note.id;
-  if (isReadable(note)) markSeen(session, note);
+  markWritten(session, note.id, note.revision);
   return note;
 }
 
@@ -96,12 +104,15 @@ export async function writeAsAgent(
   if (!sameRevision(seen, read.note.revision)) {
     return { kind: 'conflict', conflict: openConflict(session, read.note, edit) };
   }
-  return saveOver(api, session, read.note, edit);
+  const result = await saveOver(api, session, read.note, edit);
+  if (result.kind === 'saved') markWritten(session, id, result.revision);
+  return result;
 }
 
 /**
  * Añade una decisión (fecha, pregunta y respuesta) a la sección Decisiones. Solo añade una
- * línea al texto de ahora, así que no necesita que el modelo lo haya visto.
+ * línea al texto de ahora, así que no necesita que el modelo lo haya visto; para escribir
+ * después sí tiene que volver a leer, o borraría una decisión que no conoce.
  */
 export async function appendDecision(
   api: HebraPluginApi,
@@ -109,27 +120,26 @@ export async function appendDecision(
   id: string,
   pregunta: string,
   respuesta: string
-): Promise<SaveResult> {
+): Promise<WriteResult> {
   const read = await readNote(api, id);
   if (read.kind !== 'ok') return read;
   const line = `- ${new Date().toISOString().slice(0, 10)} — **${oneLine(pregunta)}**: ${oneLine(respuesta)}`;
-  return saveOver(api, session, read.note, (body) =>
+  const result = await saveOver(api, session, read.note, (body) =>
     editSection(body, DECISIONS_SECTION, (current) => appendBlock(current, line, '\n'))
   );
+  requireReread(session, id);
+  return result;
 }
 
 const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');
 
-/**
- * Guarda `edit` sobre `note` tal como se ha leído. El modelo solo da por visto el resultado
- * si había visto el texto de partida: si no, una edición de la persona pasaría por conocida.
- */
+/** Guarda `edit` sobre `note` tal como se ha leído. */
 async function saveOver(
   api: HebraPluginApi,
   session: SpecSession,
   note: ReadableNote,
   edit: SpecEdit
-): Promise<SaveResult> {
+): Promise<WriteResult> {
   const edited = edit(note.body);
   const result = await api.vault.noteSave({ id: note.id, body: edited.body, expected: note.revision });
   if (result.outcome === 'redirected') {
@@ -137,11 +147,7 @@ async function saveOver(
     if (now.kind !== 'ok') return now;
     return { kind: 'conflict', conflict: openConflict(session, now.note, edit) };
   }
-  const seen = session.seen.get(note.id);
-  if (seen && sameRevision(seen, note.revision)) {
-    session.seen.set(note.id, result.revision);
-  }
-  return { kind: 'saved', found: edited.found };
+  return { kind: 'saved', found: edited.found, revision: result.revision };
 }
 
 function openConflict(session: SpecSession, note: ReadableNote, edit: SpecEdit): SpecConflict {
@@ -159,7 +165,7 @@ function openConflict(session: SpecSession, note: ReadableNote, edit: SpecEdit):
 /** La persona se queda con su texto: el cambio del chat se descarta. */
 export function discardConflict(session: SpecSession, noteId: string): void {
   session.conflicts.delete(noteId);
-  session.seen.delete(noteId);
+  requireReread(session, noteId);
 }
 
 /**
@@ -170,7 +176,7 @@ export async function acceptConflict(
   api: HebraPluginApi,
   session: SpecSession,
   conflict: SpecConflict
-): Promise<SaveResult> {
+): Promise<WriteResult> {
   const read = await readNote(api, conflict.noteId);
   if (read.kind !== 'ok') return read;
   if (!sameRevision(read.note.revision, conflict.current.revision)) {
