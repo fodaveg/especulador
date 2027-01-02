@@ -12,8 +12,11 @@
   pidiendo `secrets`. Quien no la use más puede revocarla en la consola de Mistral.
 - Necesita antes: Hebra con la API 2.7.0 y Soplo 6.9.0 desplegados (`apiVersion` `^2.7.0`: una
   Hebra anterior se queda en la 0.1.8).
-- Probado con Mistral real a través del código de hebra-server (2 ene 2027), no en una Hebra
-  desplegada. Sin comprobar: el recorrido con Hebra y Soplo reales.
+- Probado el 2 ene 2027 en Hebra (navegador) con hebra-server, Soplo y Mistral reales en local:
+  conversa, escribe la spec y gasta el cupo de la cuenta. Sin comprobar: la app instalada en Mac e
+  iPhone, el login de Sumego y los dos últimos arreglos de avisos repetidos dentro de Hebra.
+- Conocido: el chat enseña el Markdown sin dar formato y el selector de spec queda estrecho en
+  escritorio.
 
 ## 0.1.8 — PUBLICADA (2 ene 2027)
 

@@ -24,8 +24,8 @@
   },
   "shared": {},
   "files": {
-    "hebra-main.mjs": "sha256:53f9cf1075c8d74155a9f1f43332cf7d48cf788a725256748af10c4328858871",
-    "hebra-styles.css": "sha256:4fb40aab8e73feb20fc32605d9b2c6424932ea4a42f6df8ae3556c064af0a321"
+    "hebra-main.mjs": "sha256:8958421901b3c7e2fdffff44aa5090eaa195b031dd77f2fb5e571adf5b5c3663",
+    "hebra-styles.css": "sha256:590b320a84d5f00391b125383e35dd01ea92b099dc860a71475ac966b6d02094"
   },
   "ageRating": "4+"
 }
