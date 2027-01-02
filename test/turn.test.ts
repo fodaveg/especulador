@@ -4,22 +4,27 @@
  */
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import type { FakePluginApiV2 } from 'hebra-plugin-api/v2/testing';
 import { specTemplate } from '../src/specs/store';
-import { bodyOf, makeFake, seedSpec } from './helpers';
+import { bodyOf, deviceStorage, makeFake, seedSpec } from './helpers';
 import { fakeMistral, type MistralStep } from './mistral';
 import { startPlugin, until } from './plugin';
 
 const KEY = 'clave-de-prueba-abcd';
+const EXPENSIVE = { text: 'Caro.', usage: { prompt_tokens: 1_000_000, completion_tokens: 1000 } };
 const READ: MistralStep = { tool: { name: 'leer_spec_activa', input: {} } };
-const rewrite = (contenido: string): MistralStep => ({
-  tool: { name: 'reescribir_seccion', input: { seccion: 'Producto', contenido } }
-});
+const rewriteCall = (contenido: string) => ({ name: 'reescribir_seccion', input: { seccion: 'Producto', contenido } });
+const rewrite = (contenido: string): MistralStep => ({ tool: rewriteCall(contenido) });
 
 /** El plugin abierto con una spec delante y, salvo que se diga, la clave puesta. */
 async function open(t: TestContext, { key = KEY, steps = [] as MistralStep[] } = {}) {
   const mistral = fakeMistral(steps);
-  const fake = makeFake({ http: (request) => mistral.http(request) });
+  const disk = new Map<string, unknown>();
+  const fake = makeFake({
+    http: (request) => mistral.http(request),
+    extensions: { device: () => deviceStorage(disk) }
+  });
   const spec = await seedSpec(fake, specTemplate('Pagos'));
   if (key) await fake.api.secrets.set('mistral-api-key', key);
   fake.setActiveNote({ id: spec.id, title: 'Pagos', folderId: spec.folderId } as never);
@@ -27,8 +32,16 @@ async function open(t: TestContext, { key = KEY, steps = [] as MistralStep[] } =
   const plugin = await startPlugin(fake.api);
   t.after(() => plugin.close());
   await until('la spec abierta es la activa', () => plugin.chat.el.querySelector('select')!.value === spec.id);
-  return { fake, mistral, spec, plugin };
+  return { fake, mistral, spec, plugin, disk };
 }
+
+/** La API que recibe otra ventana de la misma Hebra: los ajustes y el disco son los mismos. */
+const otherWindow = (fake: FakePluginApiV2, disk: Map<string, unknown>): HebraPluginApi => ({
+  ...fake.api,
+  // El host falso es uno solo y no admite dos veces el mismo comando.
+  ui: { ...fake.api.ui, registerCommand: () => () => {} },
+  storage: { settings: fake.api.storage.settings, device: deviceStorage(disk) } as HebraPluginApi['storage']
+});
 
 const editByHand = (fake: FakePluginApiV2, id: string): string => {
   const body = '# Pagos\n\n## Producto\n\nEscrito a mano\n';
@@ -90,8 +103,7 @@ test('quitar la clave la borra del llavero', async (t) => {
 });
 
 test('al llegar al tope del día no sale nada a la red, ni después de recargar', async (t) => {
-  const expensive: MistralStep = { text: 'Caro.', usage: { prompt_tokens: 1_000_000, completion_tokens: 1000 } };
-  const { fake, mistral, plugin } = await open(t, { steps: [expensive, { text: 'Otra vez.' }] });
+  const { fake, mistral, plugin } = await open(t, { steps: [EXPENSIVE, { text: 'Otra vez.' }] });
   const settings = plugin.openSettings();
   settings.fill('input[inputmode=decimal]', '0,1', 'change');
   await until('el tope se guarda', () => settings.text.includes('Tope guardado'));
@@ -112,6 +124,88 @@ test('al llegar al tope del día no sale nada a la red, ni después de recargar'
   await until('el tope se sube', () => shown.text.includes('Tope guardado'));
   await reloaded.press('Reintentar');
   assert.equal(reloaded.chat.messages('assistant').at(-1), 'Otra vez.');
+});
+
+test('lo que gasta una ventana cuenta en la otra, aunque ya estuviera abierta', async (t) => {
+  const { fake, mistral, plugin, disk } = await open(t, { steps: [{ text: 'Uno.' }, EXPENSIVE] });
+  await fake.api.storage.settings.save({ spendCapUsd: 0.1 });
+  await plugin.say('uno');
+  const second = await startPlugin(otherWindow(fake, disk));
+  t.after(() => second.close());
+  await plugin.say('dos');
+  await second.say('tres');
+  assert.match(second.chat.messages('error')[0], /tope de gasto de hoy/);
+  assert.equal(mistral.requests.length, 2);
+});
+
+test('dos turnos a la vez en dos ventanas suman los dos gastos', async (t) => {
+  let answerFirst = (): void => {};
+  const { fake, mistral, plugin, disk } = await open(t, {
+    steps: [() => new Promise((resolve) => (answerFirst = () => resolve(EXPENSIVE))), EXPENSIVE]
+  });
+  const second = await startPlugin(otherWindow(fake, disk));
+  t.after(() => second.close());
+  plugin.type('uno');
+  await until('el primero está en marcha', () => mistral.requests.length === 1);
+  await second.say('dos');
+  answerFirst();
+  await plugin.idle();
+  const settings = second.openSettings();
+  // Cada uno cuesta unos 0,17 USD.
+  await until('se ven los dos gastos', () => /Hoy llevas 0,3\d* USD/.test(settings.text));
+});
+
+test('los ajustes que llegan de otro dispositivo no ponen a cero el gasto de este', async (t) => {
+  const { fake, mistral, plugin } = await open(t, { steps: [EXPENSIVE] });
+  await plugin.say('uno');
+  const today = new Date().toISOString().slice(0, 10);
+  await fake.api.storage.settings.save({ spendCapUsd: 0.1, spendByDevice: { otro: { day: today, usd: 0 } } });
+  await plugin.say('dos');
+  assert.match(plugin.chat.messages('error')[0], /tope de gasto de hoy/);
+  assert.equal(mistral.requests.length, 1);
+});
+
+test('lo que gasta otro dispositivo no cuenta en el tope de este', async (t) => {
+  const { fake, plugin } = await open(t, { steps: [{ text: 'Hola.' }] });
+  const today = new Date().toISOString().slice(0, 10);
+  await fake.api.storage.settings.save({ spendByDevice: { otro: { day: today, usd: 99 } } });
+  await plugin.say('hola');
+  assert.equal(plugin.chat.messages('assistant').at(-1), 'Hola.');
+  const settings = plugin.openSettings();
+  await until('dice de qué dispositivo habla', () => settings.text.includes('El tope es por dispositivo'));
+});
+
+test('con el registro de gasto dañado no se envía nada, se dice y se puede reiniciar', async (t) => {
+  const { fake, mistral, plugin } = await open(t, { steps: [{ text: 'Hola.' }, { text: 'Otra vez.' }] });
+  await plugin.say('hola');
+  const { spendByDevice } = (await fake.api.storage.settings.load<{ spendByDevice: Record<string, unknown> }>())!;
+  const [device] = Object.keys(spendByDevice);
+  await fake.api.storage.settings.save({ spendByDevice: { [device]: { day: 'ayer', usd: 'mucho' } } });
+
+  await plugin.say('dos');
+  assert.match(plugin.chat.messages('error')[0], /está dañado.*Reinícialo en los ajustes/);
+  assert.equal(plugin.chat.buttons('Abrir ajustes').length, 1);
+  assert.equal(mistral.requests.length, 1);
+
+  const settings = plugin.openSettings();
+  await until('ofrece reiniciar', () => settings.buttons('Reiniciar el gasto de hoy')[0]?.hidden === false);
+  settings.click('Reiniciar el gasto de hoy');
+  await until('se reinicia', () => settings.text.includes('Gasto de hoy reiniciado'));
+  assert.ok(settings.buttons('Reiniciar el gasto de hoy')[0].hidden);
+  await plugin.press('Reintentar');
+  assert.equal(plugin.chat.messages('assistant').at(-1), 'Otra vez.');
+});
+
+test('si Mistral no acepta la clave, se dice y se ofrecen los ajustes; si pide esperar, solo reintentar', async (t) => {
+  const { plugin } = await open(t, { steps: [{ status: 401 }, { status: 429 }, { text: 'Ya.' }] });
+  await plugin.say('hola');
+  assert.match(plugin.chat.messages('error')[0], /no acepta la clave/);
+  assert.equal(plugin.chat.buttons('Abrir ajustes').length, 1);
+  await plugin.say('otra');
+  assert.match(plugin.chat.messages('error')[1], /pide esperar/);
+  assert.equal(plugin.chat.buttons('Abrir ajustes').length, 1, 'esperar no se arregla en los ajustes');
+  await plugin.press('Reintentar');
+  assert.equal(plugin.chat.messages('assistant').at(-1), 'Ya.');
 });
 
 test('un tope que no es un número mayor que cero no se guarda', async (t) => {
@@ -140,6 +234,27 @@ test('el modelo no escribe en una spec que no ha leído', async (t) => {
   assert.equal(await bodyOf(fake, spec.id), before);
 });
 
+test('leer y escribir en la misma respuesta no pisa lo que el modelo aún no ha visto', async (t) => {
+  const { fake, spec, plugin } = await open(t, {
+    steps: [{ tool: [{ name: 'leer_spec_activa', input: {} }, rewriteCall('Inventado sin leer')] }, { text: 'La he leído.' }]
+  });
+  const mine = editByHand(fake, spec.id);
+  await plugin.say('escribe');
+  assert.equal(await bodyOf(fake, spec.id), mine);
+  assert.deepEqual(plugin.chat.messages('error'), []);
+});
+
+test('tras un turno fallido el modelo tiene que volver a leer', async (t) => {
+  const broken: MistralStep = () => {
+    throw new Error('sin red');
+  };
+  const { fake, spec, plugin } = await open(t, { steps: [READ, broken, rewrite('De memoria'), { text: 'La leo.' }] });
+  const before = await bodyOf(fake, spec.id);
+  await plugin.say('lee');
+  await plugin.say('escribe');
+  assert.equal(await bodyOf(fake, spec.id), before);
+});
+
 test('exportar no hace que el chat dé por visto lo que ha escrito la persona', async (t) => {
   const { fake, spec, plugin } = await open(t, {
     steps: [READ, { text: 'Leída.' }, rewrite('Del chat')]
@@ -158,7 +273,8 @@ test('pinchar una opción registra la decisión y tampoco da por vista la edici�
     steps: [
       READ,
       { tool: { name: 'preguntar_con_opciones', input: { pregunta: '¿Cobro?', opciones: ['Tarjeta', 'Bizum'] } } },
-      rewrite('Del chat')
+      rewrite('Del chat'),
+      { text: 'La leo antes.' }
     ]
   });
   await plugin.say('pregunta');

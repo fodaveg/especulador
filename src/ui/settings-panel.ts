@@ -1,6 +1,5 @@
 /** Panel de Ajustes: la clave de Mistral, el modelo, el tope de gasto y lo gastado hoy. */
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
-import { spendMeter } from '../agent/motor';
 import {
   clearApiKey,
   isSpendCap,
@@ -10,6 +9,7 @@ import {
   saveApiKey,
   type SettingsStore
 } from '../agent/settings';
+import { DamagedSpendError, type SpendLedger } from '../agent/spend';
 import { errorText } from '../errors';
 import { button, element } from './dom';
 
@@ -80,7 +80,8 @@ function modelField(doc: Document, store: SettingsStore, report: Report): HTMLEl
   }
   select.addEventListener('change', () =>
     reporting(report, async () => {
-      await store.update({ model: select.value });
+      const model = select.value;
+      await store.update(() => ({ model }));
       return 'Modelo guardado. Vale desde el siguiente mensaje.';
     })
   );
@@ -92,15 +93,28 @@ function modelField(doc: Document, store: SettingsStore, report: Report): HTMLEl
   return row.root;
 }
 
-function spendCapField(doc: Document, store: SettingsStore, report: Report): HTMLElement {
+/** Lo gastado hoy, en USD; `null` si el registro está dañado. */
+async function readableSpend(ledger: SpendLedger): Promise<number | null> {
+  try {
+    return await ledger.spentToday();
+  } catch (error) {
+    if (error instanceof DamagedSpendError) return null;
+    throw error;
+  }
+}
+
+function spendCapField(doc: Document, store: SettingsStore, ledger: SpendLedger, report: Report): HTMLElement {
   const input = element(doc, 'input', 'esp-input');
   input.type = 'text';
   input.inputMode = 'decimal';
   const showState = async (): Promise<void> => {
-    const settings = await store.read();
-    input.value = String(settings.spendCapUsd).replace('.', ',');
-    const spent = await spendMeter(settings, store).spentToday();
-    row.hint.textContent = `Hoy llevas ${USD.format(spent)} USD. Al llegar al tope, el chat no envía nada más hasta mañana (hora UTC).`;
+    input.value = String((await store.read()).spendCapUsd).replace('.', ',');
+    const spent = await readableSpend(ledger);
+    reset.hidden = spent !== null;
+    row.hint.textContent =
+      spent === null
+        ? 'El registro de lo gastado hoy está dañado. Reinícialo para seguir conversando.'
+        : `Hoy llevas ${USD.format(spent)} USD en este dispositivo. El tope es por dispositivo: al llegar, el chat de aquí no envía nada más hasta mañana (hora UTC).`;
   };
   input.addEventListener('change', () =>
     reporting(report, async () => {
@@ -109,17 +123,29 @@ function spendCapField(doc: Document, store: SettingsStore, report: Report): HTM
         await showState();
         return 'El tope tiene que ser un número mayor que cero. Se queda el que había.';
       }
-      await store.update({ spendCapUsd });
+      await store.update(() => ({ spendCapUsd }));
       await showState();
       return 'Tope guardado. Vale desde el siguiente mensaje.';
     })
   );
-  const row = field(doc, 'Tope de gasto por día (USD)', input);
+  const reset = button(doc, 'esp-button', () =>
+    reporting(report, async () => {
+      await ledger.reset();
+      await showState();
+      return 'Gasto de hoy reiniciado. Ya puedes conversar.';
+    }), 'Reiniciar el gasto de hoy');
+  reset.hidden = true;
+  const row = field(doc, 'Tope de gasto por día (USD)', input, reset);
   reporting(report, showState);
   return row.root;
 }
 
-export function buildSettingsPanel(doc: Document, api: HebraPluginApi, store: SettingsStore): HTMLElement {
+export function buildSettingsPanel(
+  doc: Document,
+  api: HebraPluginApi,
+  store: SettingsStore,
+  ledger: SpendLedger
+): HTMLElement {
   const status = element(doc, 'p', 'esp-settings-status');
   status.setAttribute('role', 'status');
   const report: Report = (text) => {
@@ -131,7 +157,7 @@ export function buildSettingsPanel(doc: Document, api: HebraPluginApi, store: Se
     'esp-surface esp-settings',
     keyField(doc, api, report),
     modelField(doc, store, report),
-    spendCapField(doc, store, report),
+    spendCapField(doc, store, ledger, report),
     status
   );
 }

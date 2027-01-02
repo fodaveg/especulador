@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createFakePluginApiV2, type FakePluginApiV2, type FakePluginApiV2Options } from 'hebra-plugin-api/v2/testing';
-import type { HebraPluginApi, PluginCapability, PluginNote } from 'hebra-plugin-api/v2';
+import type { HebraPluginApi, PluginCapability, PluginDeviceStorage, PluginNote } from 'hebra-plugin-api/v2';
 import type { Turn } from '../src/agent/tools/tool';
 import { SPECS_FOLDER_NAME } from '../src/specs/folder';
 import { createSpecSession } from '../src/specs/session';
@@ -13,10 +13,31 @@ interface Manifest {
 /** El manifiesto de verdad: el host falso aplica sus permisos y sus servidores, como Hebra. */
 const manifest = JSON.parse(readFileSync('hebra.json', 'utf8')) as Manifest;
 
+/**
+ * `storage.device` como en Hebra: cada marco lee la copia que recibió al arrancar y escribe en
+ * el disco, que es común.
+ */
+export function deviceStorage(disk: Map<string, unknown>): PluginDeviceStorage {
+  const mirror = new Map(disk);
+  return {
+    get: <T>(key: string) => (mirror.get(key) as T | undefined) ?? null,
+    set(key, value) {
+      mirror.set(key, value);
+      disk.set(key, value);
+    },
+    remove(key) {
+      mirror.delete(key);
+      disk.delete(key);
+    },
+    flush: async () => {}
+  };
+}
+
 export function makeFake(options: FakePluginApiV2Options = {}): FakePluginApiV2 {
   return createFakePluginApiV2({
     capabilities: manifest.capabilities.required,
     hosts: manifest.network.hosts,
+    extensions: { device: () => deviceStorage(new Map()) },
     ...options
   });
 }

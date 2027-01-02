@@ -9,6 +9,7 @@ import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import { ChatSession } from './agent/chat';
 import { createMotor } from './agent/motor';
 import { SettingsStore } from './agent/settings';
+import { SpendLedger } from './agent/spend';
 import { Conversation } from './conversation';
 import { errorText } from './errors';
 import { SpecDesk } from './spec-desk';
@@ -72,9 +73,10 @@ function exportSpec(api: HebraPluginApi, desk: SpecDesk): void {
 
 export async function activate(api: HebraPluginApi): Promise<void> {
   const settings = new SettingsStore(api);
+  const ledger = new SpendLedger(api, settings);
   const folder = new SpecsFolder(api, (question) => askSpecsFolder(api, question));
   const desk = new SpecDesk(api, createSpecSession(), folder);
-  const chat = new ChatSession(() => createMotor(api, settings));
+  const chat = new ChatSession(() => createMotor(api, settings, ledger));
   /** Uno para toda la sesión: esconder la columna no borra la conversación ni corta un turno. */
   let panel: Panel | null = null;
   const refresh = async (): Promise<void> => panel?.refresh();
@@ -89,7 +91,7 @@ export async function activate(api: HebraPluginApi): Promise<void> {
     name: 'Especulador: exportar spec activa a Markdown',
     run: () => exportSpec(api, desk)
   });
-  api.ui.settingsPanel((el) => void el.append(buildSettingsPanel(el.ownerDocument, api, settings)));
+  api.ui.settingsPanel((el) => void el.append(buildSettingsPanel(el.ownerDocument, api, settings, ledger)));
 
   // Desde la API 2.6 el marco puede ocupar todo el alto de la columna. En una Hebra anterior
   // ese campo se ignora y el panel cae a una altura fija (specs/05).

@@ -226,11 +226,16 @@ cruzaba el motor con el manifiesto. Decidido:
   Mistral servidos en Europa y con precio en Soplo: sin precio no hay tope.
 - **Ajustes:** clave (al llavero, nunca entera en pantalla), modelo y tope, con lo gastado hoy.
   Valen desde el siguiente mensaje, sin recargar.
-- **Tope:** pasa de ser por sesión, en memoria, a ser por día (UTC) y guardado: recargar Hebra
-  lo ponía a cero.
+- **Tope:** pasa de ser por sesión, en memoria, a ser por día (UTC), por dispositivo y guardado:
+  recargar Hebra lo ponía a cero. El total de cada dispositivo va en `storage.settings` porque
+  `storage.device` no sirve solo: cada ventana lee la copia de cuando arrancó y no ve lo que
+  gasta la otra. En `storage.device` va una segunda copia, por si los ajustes que llegan de otro
+  dispositivo pisan el total; vale la más alta.
 - **Concurrencia:** la revisión que cuenta es la que leyó el MODELO. Antes valía la última que
   había leído el plugin, así que exportar o pinchar una opción daba por vista una edición de la
   persona y el siguiente cambio la pisaba. El turno queda atado a la spec con la que empezó.
+  Y la ha leído cuando sale la petición que lleva el texto, no al ejecutar la herramienta: Soplo
+  pide `parallel_tool_calls`, y leer y reescribir en la misma respuesta escribía a ciegas.
 - **Conflicto:** las tres salidas de `specs/02`; mientras no elija, el chat no escribe ahí.
 - **Carpeta:** la `especificaciones` del proyecto de la nota abierta; si no se sabe, se pregunta.
   Antes se cogía la primera con ese nombre.

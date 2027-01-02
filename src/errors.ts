@@ -1,6 +1,7 @@
 /** Los errores, dichos para la persona. */
 import { ProviderError, UsageLimitError, type ProviderErrorCode } from '@fodaveg/soplo/core';
 import { MissingApiKeyError } from './agent/motor';
+import { DamagedSpendError } from './agent/spend';
 
 const UNEXPECTED_RESPONSE = 'Mistral ha contestado algo que no se entiende.';
 
@@ -16,10 +17,11 @@ const PROVIDER_ERRORS: Readonly<Record<ProviderErrorCode, string>> = {
   route_not_allowed: 'Especulador ha intentado usar una ruta de Mistral no permitida.'
 };
 
-/** Si `error` se arregla en los ajustes del plugin: la clave o el tope de gasto. */
+/** Si `error` se arregla en los ajustes del plugin: la clave, el tope o el registro del gasto. */
 export const isFixedInSettings = (error: unknown): boolean =>
   error instanceof MissingApiKeyError ||
   error instanceof UsageLimitError ||
+  error instanceof DamagedSpendError ||
   (error instanceof ProviderError && error.code === 'unauthorized');
 
 export function errorText(error: unknown): string {

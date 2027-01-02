@@ -7,6 +7,7 @@
   resto del repaso de la 0.1.7 (`decisiones.md`).
 - Icono `compass` (Hebra no tiene `sparkles` y pintaba un hueco) y desplegable, errores y opciones
   largas con su espacio.
+- El tope de gasto es por dispositivo y suma todas sus ventanas.
 - Cambia el host que se pide al instalar (`api.eu.mistral.ai`) y se quitan dos permisos.
 - Sin comprobar: la llamada real a Mistral (no hay clave en el entorno de trabajo).
 

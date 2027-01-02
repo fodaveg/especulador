@@ -58,15 +58,20 @@ ese turno va a la primera.
 ### Requirement: coste acotado y errores visibles
 
 La clave, el modelo y el tope de gasto se ponen en los ajustes del plugin y valen desde el
-siguiente mensaje, sin recargar Hebra. El tope es por día (hora UTC) y por
-dispositivo, mientras Hebra no sincronice los ajustes de los plugins: recargar no lo pone a
-cero, y los ajustes enseñan lo gastado hoy. Los fallos de red o de modelo se muestran con opción de reintento y no
+siguiente mensaje, sin recargar Hebra. El tope es por día (hora UTC) y por dispositivo: suma
+lo de todas sus ventanas y no cuenta lo de otros. Recargar no lo pone a cero, y los ajustes
+enseñan lo gastado hoy. Los fallos de red o de modelo se muestran con opción de reintento y no
 borran lo ya escrito.
 
 #### Scenario: tope alcanzado
 
 Dado un mensaje que no cabe en lo que queda del tope del día, cuando se envía, entonces no
 sale nada a la red, se dice y se ofrece abrir los ajustes.
+
+#### Scenario: registro de gasto dañado
+
+Dado un registro del gasto de hoy que no se puede leer, cuando se envía un mensaje, entonces no
+sale nada a la red, se dice, y los ajustes ofrecen «Reiniciar el gasto de hoy».
 
 #### Scenario: falta la clave
 
