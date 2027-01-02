@@ -259,6 +259,9 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
 - **Datos antiguos:** modelo, tope y gasto se borran al arrancar. La clave queda en el llavero del
   dispositivo: borrarla exigiría seguir pidiendo `secrets`.
 
-Decidido por el agente, salvo objeción: `ai` va como capacidad **opcional** y `apiVersion` sigue
-en `^2.0.0`, para que un Hebra sin `ai` cargue el plugin y este diga que hay que actualizar. Como
-obligatoria, Hebra no lo carga.
+- **Versión y permiso:** `apiVersion` `^2.7.0` y `ai` obligatoria: una Hebra anterior se queda en
+  la 0.1.8 y nadie acepta el permiso sin ver su texto. Con eso sobra la adaptación a Hebra
+  anterior a la 2.6 (altura fija del panel).
+- **Notas que Hebra no deja leer** (protegidas, excluidas de la IA o en la papelera): llegan sin
+  texto. La persona ve cuál es y qué puede hacer; al modelo no le llega ni su título, y las demás
+  notas siguen sirviendo.

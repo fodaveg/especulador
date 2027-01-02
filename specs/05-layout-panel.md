@@ -55,10 +55,9 @@ pulsación es de al menos 44×44 px y el foco se ve al navegar con teclado en Ma
 
 ### Requirement: el panel ocupa todo el alto del inspector (ESP-14, API 2.6.0)
 
-La vista se registra con `fit: 'fill'` cuando el anfitrión implementa la API 2.6.0
+La vista se registra con `fit: 'fill'`
 (`src/ui/panel-size.ts`), y el root mide el 100%: el marco ocupa todo el alto del hueco, los mensajes scrollean
-dentro y el input queda siempre abajo. Con un anfitrión anterior no se pide `fit`
-y el root cae a la altura de trabajo de ESP-13 (780px), para no romperse.
+dentro y el input queda siempre abajo.
 
 En un teléfono el panel es una hoja que mide lo que su contenido, así que `fill` no tiene alto
 que llenar: el chat se quedaba en una línea. Ahí el panel mide el 60% del alto de la pantalla.
@@ -78,13 +77,7 @@ mensajes y todos sus botones responden.
 Dado un chat con mensajes, cuando se cierra el panel y se vuelve a abrir, entonces se ve la misma
 conversación y se puede enviar otro mensaje.
 
-#### Scenario: Hebra con API 2.6.0 o superior
+#### Scenario: columna del inspector
 
-Dado un Hebra que implementa fit 'fill' en columnas, cuando David abre la vista
-«Especulador», entonces el panel llena la pestaña del inspector a cualquier altura
-de ventana, sin recortar el input ni dejar huecos.
-
-#### Scenario: Hebra anterior a la API 2.6.0
-
-Dado un Hebra sin fit 'fill' en columnas, cuando David abre la vista «Especulador»,
-entonces el panel se ve como en la 0.1.4 (altura de trabajo de 780px), sin romperse.
+Dado un Mac o un iPad, cuando David abre la vista «Especulador», entonces el panel llena la
+pestaña del inspector a cualquier altura de ventana, sin recortar el input ni dejar huecos.

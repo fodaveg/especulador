@@ -16,7 +16,7 @@ permisos (capacidades) y el plugin queda activo con su vista en la columna later
 
 ### Requirement: sin claves ni red propia
 
-El `hebra.json` pide `vault.read`, `vault.write` y `workspace`, y `ai` como opcional. No pide
+El `hebra.json` pide `apiVersion` `^2.7.0`, `vault.read`, `vault.write`, `workspace` y `ai`. No pide
 `secrets` ni `http` ni declara hosts: la IA la da Hebra (`01`). Al arrancar borra el modelo, el
 tope y el gasto que guardaron las versiones hasta la 0.1.8.
 

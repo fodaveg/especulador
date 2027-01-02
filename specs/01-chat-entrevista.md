@@ -34,10 +34,11 @@ que con la cuenta de la persona la resuelve con Soplo. El plugin no tiene clave,
 y no habla con ningún servidor. Con cada petición declara las notas cuyo contenido va en ella,
 también las leídas en turnos anteriores. Cada vuelta del chat se pinta entera cuando termina.
 
-#### Scenario: Hebra sin IA para plugins
+#### Scenario: nota que Hebra no deja leer
 
-Dado un Hebra que no ofrece `api.ai`, cuando la persona escribe, entonces el chat le dice que
-actualice Hebra y no envía nada.
+Dado una spec o una nota enlazada protegida, excluida de la IA o en la papelera, cuando la
+persona la abre o el chat la necesita, entonces se dice qué nota es y qué puede hacer, nada de
+ella (tampoco su título) llega a la IA y las demás notas siguen sirviendo.
 
 #### Scenario: respuesta con varias vueltas
 

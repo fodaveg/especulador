@@ -4,11 +4,13 @@
 
 - La IA la da Hebra (`api.ai`, API 2.7.0) con la cuenta de la persona: fuera la clave de Mistral,
   el modelo, el tope de gasto y los ajustes del plugin.
-- Permisos: se quitan `secrets`, `http` y el host; se pide `ai` (opcional).
+- Permisos: se quitan `secrets`, `http` y el host; se pide `ai`.
+- Las notas protegidas, excluidas de la IA o en la papelera se dicen por su nombre y no llegan a
+  la IA.
 - La clave guardada por versiones anteriores se queda en el llavero: borrarla exigiría seguir
   pidiendo `secrets`. Quien no la use más puede revocarla en la consola de Mistral.
-- Necesita antes: Hebra con la API 2.7.0 y Soplo 6.9.0 desplegados. Con un Hebra anterior, el
-  plugin carga y dice que hay que actualizar.
+- Necesita antes: Hebra con la API 2.7.0 y Soplo 6.9.0 desplegados (`apiVersion` `^2.7.0`: una
+  Hebra anterior se queda en la 0.1.8).
 - Sin comprobar: el recorrido con Hebra y Soplo reales.
 
 ## 0.1.8 — PUBLICADA (2 ene 2027)
