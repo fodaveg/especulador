@@ -18,6 +18,7 @@ import {
   extractSections,
   oneLine,
   unpunctuated,
+  withoutBold,
   type SectionEdit
 } from './sections';
 import {
@@ -165,7 +166,8 @@ export async function appendDecision(
 ): Promise<WriteResult> {
   const read = await readNote(api, id);
   if (read.kind !== 'ok') return read;
-  const question = `— **${oneLine(pregunta)}**: `;
+  // La pregunta va entera en negrita: la que traiga dentro la partiría.
+  const question = `— **${withoutBold(oneLine(pregunta))}**: `;
   const entry = `${question}${oneLine(respuesta)}`;
   // Un turno que se repite vuelve a registrar lo mismo: ni se duplica ni obliga a releer.
   if (alreadyDecided(read.note.body, question, entry)) {

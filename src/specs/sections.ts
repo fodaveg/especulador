@@ -44,6 +44,8 @@ const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\r?$/;
 const LIST_ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
 const QUOTE_OR_TABLE = /^ {0,3}[>|]/;
 const INDENTED_CODE = /^(?: {4}|\t)/;
+/** Negrita de verdad: los `**` pegados a letras o números (`2**8`) son parte del texto. */
+const BOLD = /(?<![\p{L}\p{N}])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\p{L}\p{N}])/gu;
 
 const titleKey = (title: string): string => title.trim().toLowerCase();
 
@@ -231,3 +233,5 @@ export function insertBeforeSubsections(content: string, block: string): string 
 export const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');
 
 export const unpunctuated = (text: string): string => text.replace(/[.\s]+$/, '');
+
+export const withoutBold = (text: string): string => text.replace(BOLD, '$1');

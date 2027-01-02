@@ -1,10 +1,8 @@
 /** Lo que propone el chat y la persona no ha confirmado, marcado línea a línea dentro de una sección. */
-import { insertBeforeSubsections, oneLine, unpunctuated } from './sections';
+import { insertBeforeSubsections, oneLine, unpunctuated, withoutBold } from './sections';
 
 const MARK = 'Propuesta sin confirmar:';
 
-/** Negrita de verdad: los `**` pegados a letras o números (`2**8`) son parte del texto. */
-const BOLD = /(?<![\p{L}\p{N}])\*\*(?=\S)(.+?)(?<=\S)\*\*(?![\p{L}\p{N}])/gu;
 /** Con una o dos cifras: «2027. Se abre la reserva» empieza por un año, no es una numeración. */
 const BULLET = /^(?:[-*+]|\d{1,2}[.)])\s+/;
 const CHECKBOX = /^\[[ xX]\]\s*/;
@@ -23,7 +21,7 @@ const savedText = (line: string): string => withoutMark(withoutBullet(line));
 /** Por lo que se comparan dos líneas: además, sin negrita, casilla, punto final ni mayúsculas. */
 const comparisonKey = (line: string): string =>
   unpunctuated(
-    withoutMark(withoutBullet(oneLine(line).replace(BOLD, '$1')).replace(CHECKBOX, '')).replace(CHECKBOX, '')
+    withoutMark(withoutBullet(withoutBold(oneLine(line))).replace(CHECKBOX, '')).replace(CHECKBOX, '')
   ).toLowerCase();
 
 const isMarked = (line: string): boolean => ANY_MARK.test(withoutBullet(line).replace(CHECKBOX, ''));

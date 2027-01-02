@@ -295,10 +295,12 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
 - **Sección sin requisitos:** `reescribir_seccion` acepta `contenido` vacío si trae escenarios o
   sugerencias, y los añade a lo que la sección diga al guardar. Antes lo rechazaba y el modelo
   reintentaba pasando sus sugerencias a requisitos, ya sin marca (2 de 18 conversaciones).
-- **Texto de `contenido`:** medidas dos versiones (23 conversaciones cada una), con inventos sin
-  marcar en 7 las dos. Se queda la que nombra las propuestas confirmadas, también un escenario: con
-  la más corta se perdían las demás pendientes en 2 de 3; con esta, en ninguna. Esa versión se midió
-  antes de aceptar el `contenido` vacío, no con ello.
+- **Texto de `contenido`:** se queda la versión que nombra las propuestas confirmadas, también un
+  escenario. La base con la que se eligió sobre la más corta no se sostiene. La combinación final
+  (f5b2da2 con Soplo 6.9.1) se midió con 23 conversaciones por modelo. Small 4: 3 con inventos sin
+  marcar, recoge todos los datos en 8 de 20 y conserva las pendientes en 1 de 3. Large 4 razonando
+  poco: 1 de 23, 20 de 20 y 3 de 3, a 2,3 veces el coste por conversación. El cambio de modelo está
+  pendiente de David.
 - **`crear_spec` no lleva resumen:** era una vía de texto del modelo sin marcar.
 - **Opción pinchada:** la registra el plugin y el modelo volvía a llamar a `registrar_decision`. En
   ese turno la herramienta contesta lo ya registrado, sin comparar textos.

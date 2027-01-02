@@ -133,6 +133,16 @@ test('registrar otra vez la misma decisión no la duplica ni obliga a releer', a
   assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'saved');
 });
 
+test('una pregunta con negrita queda con una sola y no se duplica al repetirla', async () => {
+  const { fake, spec, session } = await seenSpec();
+  const question = '¿Cómo se **reparten** 2**8 turnos?';
+  await appendDecision(fake.api, session, spec.id, question, 'Por sorteo');
+  await appendDecision(fake.api, session, spec.id, question, 'Por sorteo');
+  const decisions = await decisionsOf(fake, spec.id);
+  assert.equal(decisions.length, 1);
+  assert.ok(decisions[0].endsWith('— **¿Cómo se reparten 2**8 turnos?**: Por sorteo'));
+});
+
 test('volver a una respuesta anterior sí se apunta', async () => {
   const { fake, spec, session } = await seenSpec();
   for (const answer of ['Azul', 'Rojo', 'Azul']) {
