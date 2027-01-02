@@ -2,6 +2,7 @@
 
 ## 0.2.1 — PENDIENTE
 
+- Cada spec tiene su propia conversación: lo hablado de una ya no se mezcla con otra.
 - Lo que propone el chat y no has confirmado va marcado como «Propuesta sin confirmar:».
 - La sección Decisiones solo cambia al registrar una decisión: aceptar un cambio del chat no la
   toca.

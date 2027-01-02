@@ -144,9 +144,15 @@ function sameDecisions(before: string, after: string): boolean {
   return old.length === now.length && old.every((text, index) => text === now[index]);
 }
 
+/**
+ * La pregunta de una decisión como se apunta y se cuenta: en una línea y sin negrita propia, que en
+ * la nota partiría la suya y en un aviso saldría como `**`.
+ */
+const decisionQuestion = (pregunta: string): string => withoutBold(oneLine(pregunta));
+
 /** Con qué se cuenta que una decisión ha quedado apuntada. */
 export const decisionRecordedText = (pregunta: string): string =>
-  `Decisión registrada en la sección ${DECISIONS_SECTION}: «${pregunta}».`;
+  `Decisión registrada en la sección ${DECISIONS_SECTION}: «${decisionQuestion(pregunta)}».`;
 
 /** Con qué se cuenta que Hebra ha apartado en una copia lo que no se ha podido guardar en la nota. */
 export const conflictCopyText = (title: string): string =>
@@ -166,8 +172,7 @@ export async function appendDecision(
 ): Promise<WriteResult> {
   const read = await readNote(api, id);
   if (read.kind !== 'ok') return read;
-  // La pregunta va entera en negrita: la que traiga dentro la partiría.
-  const question = `— **${withoutBold(oneLine(pregunta))}**: `;
+  const question = `— **${decisionQuestion(pregunta)}**: `;
   const entry = `${question}${oneLine(respuesta)}`;
   // Un turno que se repite vuelve a registrar lo mismo: ni se duplica ni obliga a releer.
   if (alreadyDecided(read.note.body, question, entry)) {

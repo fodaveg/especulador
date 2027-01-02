@@ -27,6 +27,30 @@ lee; si pide una nota no enlazada, no accede a ella en el MVP. Valen los enlaces
 Dado una nota enlazada de más de 8.000 caracteres, cuando el chat la lee, entonces recibe el
 principio y el aviso de cuánto le falta, para que no dé por sabido el resto.
 
+### Requirement: una conversación por spec
+
+Lo que va al modelo en un turno es solo lo hablado sobre la spec de ese turno: su historial, las
+notas que declara y sus avisos pendientes. Lo hablado sin spec va aparte. La persona sigue viendo en
+pantalla todo lo hablado.
+
+#### Scenario: cambiar de spec y volver
+
+Dado una conversación sobre una spec, cuando la persona pasa a otra y escribe, entonces la petición
+no lleva nada de la primera y se lee «Ahora hablamos de «<título>». No tengo en cuenta lo hablado de
+otras specs.»; cuando vuelve, la conversación sigue donde estaba y el chat lee la spec otra vez antes
+de escribir en ella.
+
+#### Scenario: spec creada por el chat
+
+Dado un turno en el que el chat crea una spec, cuando la crea, entonces se queda con ese intercambio
+y, si se venía hablando sin spec, también con lo hablado; de otra spec no se lleva nada anterior. No
+sale la línea de cambio de spec.
+
+#### Scenario: reintentar o pinchar una opción antigua
+
+Dado una pregunta o un fallo de una spec, cuando la persona pincha la opción o «Reintentar» con otra
+spec activa, entonces se usa la conversación de la spec de ese turno.
+
 ### Requirement: la IA la da Hebra
 
 El motor es `@fodaveg/soplo`, y cada vuelta se pide a Hebra (`api.ai`, tarea `spec-interview`),

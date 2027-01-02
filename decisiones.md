@@ -304,3 +304,6 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
 - **`crear_spec` no lleva resumen:** era una vía de texto del modelo sin marcar.
 - **Opción pinchada:** la registra el plugin y el modelo volvía a llamar a `registrar_decision`. En
   ese turno la herramienta contesta lo ya registrado, sin comparar textos.
+- **Una conversación por spec:** el historial, las notas declaradas y los avisos van por spec
+  (`agent/threads.ts`), y al cambiar hay que releer. Con un historial único, en el repaso con Mistral
+  el modelo llevó requisitos de una spec a otra y borró uno («App para móviles Android.»).

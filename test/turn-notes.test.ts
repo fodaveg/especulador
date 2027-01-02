@@ -6,18 +6,21 @@ import { seedSpec } from './helpers';
 import { until } from './plugin';
 import { LINKED_ID, READ, open, switchSpec, idsOf, linking, readBoth } from './turn-app';
 
-test('cada petición lleva las notas de esta conversación, también las de turnos anteriores', async (t) => {
-  const app = await open(t, { ...linking, turns: [...readBoth, { text: 'Leídas.' }, { text: 'Sigo.' }] });
+test('cada petición lleva las notas de la conversación de su spec, también las de turnos anteriores', async (t) => {
+  const app = await open(t, { ...linking, turns: [...readBoth, { text: 'Leídas.' }, { text: 'Sigo.' }, { text: 'Vuelvo.' }] });
   const { fake, spec, plugin } = app;
   await plugin.say('lee');
   const other = await seedSpec(fake, specTemplate('Otra'), 'Otro proyecto');
   await switchSpec(app, other);
   await plugin.say('sigue');
+  await switchSpec(app, spec);
+  await plugin.say('vuelve');
   assert.deepEqual(fake.ai.requests.map(idsOf), [
     [spec.id],
     [spec.id],
     [spec.id, LINKED_ID].sort(),
-    [spec.id, LINKED_ID, other.id].sort()
+    [other.id],
+    [spec.id, LINKED_ID].sort()
   ]);
 });
 

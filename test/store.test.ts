@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import { extractSection, replaceSection } from '../src/specs/sections';
 import { createSpecSession, deliverReads, queueRead, type ReadableNote, type SpecSession } from '../src/specs/session';
-import { acceptConflict, appendDecision, listSpecs, readNote, specTemplate, writeAsAgent } from '../src/specs/store';
+import { acceptConflict, appendDecision, decisionRecordedText, listSpecs, readNote, specTemplate, writeAsAgent } from '../src/specs/store';
 import { beforeSaving, bodyOf, makeFake, seedSpec } from './helpers';
 
 const edit = (body: string) => replaceSection(body, 'Producto', 'Del chat');
@@ -141,6 +141,7 @@ test('una pregunta con negrita queda con una sola y no se duplica al repetirla',
   const decisions = await decisionsOf(fake, spec.id);
   assert.equal(decisions.length, 1);
   assert.ok(decisions[0].endsWith('— **¿Cómo se reparten 2**8 turnos?**: Por sorteo'));
+  assert.match(decisionRecordedText(question), /«¿Cómo se reparten 2\*\*8 turnos\?»/);
 });
 
 test('volver a una respuesta anterior sí se apunta', async () => {
