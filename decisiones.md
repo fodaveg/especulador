@@ -12,13 +12,12 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - **La spec vive en Hebra** como nota Markdown; el plugin escribe con `vault.write`
   (notas protegidas: `note-locked`).
 - **Diagramas:** Mermaid, ya en el core de Hebra; el plugin escribe bloques `mermaid`.
-- **Motor del chat:** `@fodaveg/soplo` 6.6.0 como lógica, transporte inyectable
-  (`options.fetch`) envolviendo `api.http.request`, que es petición y respuesta: el texto no
-  llega letra a letra. Servidor europeo, `api.eu.mistral.ai` (2 ene 2027).
-- **API key:** capacidad `secrets` de Hebra; hosts en `network.hosts`.
+- **Motor del chat:** `@fodaveg/soplo` como lógica. El transporte propio a Mistral y la clave en
+  `secrets` quedan sustituidos por la IA de Hebra (más abajo, ESP-16).
 - **1. UI del chat:** nueva en la superficie del plugin (Soplo no tiene UI); no se extrae la
   de Lumbre/Palique en el MVP.
-- **2. Privacidad:** API Mistral externa con `secrets`; lo local (`tcp`/servidor) para después.
+- **2. Privacidad:** lo que se envía al modelo pasa por Hebra y Soplo (ESP-16); el plugin no
+  habla con Mistral.
 - **3. Alcance:** specs de **producto Y técnicas**.
 - **4. Concurrencia:** el chat detecta ediciones externas y **avisa antes de sobrescribir**
   (`specs/02`). La API no deja crear versiones: ver «Desviaciones de implementación».
@@ -40,7 +39,7 @@ Carpeta del proyecto: `/Users/david/code/especulador`.
 - Tools del chat cerradas en el MVP: el catálogo está en `specs/07`. «Proponer cambio» no se
   llegó a hacer: el chat escribe directamente. Si hace falta, lo decide David.
 - Contexto del agente: spec activa + notas enlazadas, no todo el vault.
-- Tope de gasto configurable (Soplo ya trae `spend-cap` / `usage-meter`).
+- El gasto lo limita el cupo de la cuenta en Soplo (ESP-16); el plugin no tiene tope propio.
 - Listas de requisitos justificadas en specs: cada requisito es objeto de trabajo.
 - Instalación por URL de GitHub; entrada en el catálogo `hebra-plugins` cuando esté estable.
 - Tests con `createFakePluginApiV2`. Soplo y `hebra-plugin-api`, de momento, por `file:`
@@ -245,3 +244,21 @@ cruzaba el motor con el manifiesto. Decidido:
 
 Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escribirlo
 (`specs/04` dice «la persona lo acepta»; hoy se escribe directamente).
+
+## ESP-16 — la IA la da Hebra (0.2.0, 2 ene 2027)
+
+- **Decisión de David:** Soplo es la IA de toda la suite. El plugin pide cada turno a Hebra
+  (`api.ai`, API 2.7.0) y Hebra, con la persona con sesión iniciada, lo resuelve con Soplo.
+  Sustituye a los ajustes, el host europeo, el modelo por defecto y el tope de la 0.1.8.
+- **Fuera:** clave, `secrets`, `http`, `network.hosts`, selector de modelo, tope de gasto y el
+  panel de ajustes, que se quedaba vacío.
+- **Tarea y prompt:** `spec-interview` de Soplo. El plugin solo añade sus hechos: quién es, sus
+  herramientas, la spec activa, las opciones pinchables y la exportación manual.
+- **`noteIds`:** las notas cuyo contenido está en la conversación, también las de turnos
+  anteriores. Hebra añade por su cuenta las que el plugin ha recibido desde que arrancó.
+- **Datos antiguos:** modelo, tope y gasto se borran al arrancar. La clave queda en el llavero del
+  dispositivo: borrarla exigiría seguir pidiendo `secrets`.
+
+Decidido por el agente, salvo objeción: `ai` va como capacidad **opcional** y `apiVersion` sigue
+en `^2.0.0`, para que un Hebra sin `ai` cargue el plugin y este diga que hay que actualizar. Como
+obligatoria, Hebra no lo carga.

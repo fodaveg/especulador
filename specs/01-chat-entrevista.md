@@ -27,12 +27,17 @@ lee; si pide una nota no enlazada, no accede a ella en el MVP. Valen los enlaces
 Dado una nota enlazada de más de 8.000 caracteres, cuando el chat la lee, entonces recibe el
 principio y el aviso de cuánto le falta, para que no dé por sabido el resto.
 
-### Requirement: motor Soplo con transporte de Hebra
+### Requirement: la IA la da Hebra
 
-El motor es `@fodaveg/soplo` con su transporte inyectable (`options.fetch`) envolviendo
-`api.http.request`. Habla con el servidor europeo de Mistral (`api.eu.mistral.ai`). El `http`
-de Hebra es petición y respuesta, así que el texto no llega letra a letra: cada vuelta del
-chat se pinta entera cuando termina.
+El motor es `@fodaveg/soplo`, y cada vuelta se pide a Hebra (`api.ai`, tarea `spec-interview`),
+que con la cuenta de la persona la resuelve con Soplo. El plugin no tiene clave, no elige modelo
+y no habla con ningún servidor. Con cada petición declara las notas cuyo contenido va en ella,
+también las leídas en turnos anteriores. Cada vuelta del chat se pinta entera cuando termina.
+
+#### Scenario: Hebra sin IA para plugins
+
+Dado un Hebra que no ofrece `api.ai`, cuando la persona escribe, entonces el chat le dice que
+actualice Hebra y no envía nada.
 
 #### Scenario: respuesta con varias vueltas
 
@@ -57,26 +62,16 @@ ese turno va a la primera.
 
 ### Requirement: coste acotado y errores visibles
 
-La clave, el modelo y el tope de gasto se ponen en los ajustes del plugin y valen desde el
-siguiente mensaje, sin recargar Hebra. El tope es por día (hora UTC) y por dispositivo: suma
-lo de todas sus ventanas y no cuenta lo de otros. Recargar no lo pone a cero, y los ajustes
-enseñan lo gastado hoy. Los fallos de red o de modelo se muestran con opción de reintento y no
-borran lo ya escrito.
+El plugin no tiene ajustes. El cupo, el modelo y quién puede usar la IA los decide Hebra con la
+cuenta de la persona. Los fallos se muestran en castellano, con opción de reintento, y no borran
+lo ya escrito.
 
-#### Scenario: tope alcanzado
+#### Scenario: la IA no está disponible para esta persona
 
-Dado un mensaje que no cabe en lo que queda del tope del día, cuando se envía, entonces no
-sale nada a la red, se dice y se ofrece abrir los ajustes.
-
-#### Scenario: registro de gasto dañado
-
-Dado un registro del gasto de hoy que no se puede leer, cuando se envía un mensaje, entonces no
-sale nada a la red, se dice, y los ajustes ofrecen «Reiniciar el gasto de hoy».
-
-#### Scenario: falta la clave
-
-Dado un plugin recién instalado, cuando la persona escribe, entonces el chat dice que falta la
-clave y ofrece abrir los ajustes; al ponerla, «Reintentar» ya funciona.
+Dado que no hay cuenta conectada, que la IA está apagada en la organización, que el cupo de hoy
+está agotado o que una nota de la conversación está en una carpeta excluida, cuando la persona
+escribe, entonces el chat dice cuál de esas causas es y, con el cupo, cuándo se renueva si
+Hebra lo sabe.
 
 #### Scenario: fallo de red
 

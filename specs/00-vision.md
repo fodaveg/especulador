@@ -10,8 +10,7 @@ La spec es el artefacto principal; el chat es la herramienta para construirla.
 
 ## Plataformas
 
-- MVP: **macOS + iPhone/iPad**. Web queda para después: allí `http` va por un relé limitado a
-  hosts exactos de `network.hosts`.
+- MVP: **macOS + iPhone/iPad**. Web queda para después.
 
 ## Criterio de éxito del MVP
 
@@ -21,7 +20,7 @@ respondidas pinchando, y editarla a mano después sin que el chat la rompa.
 ## Fuera del MVP
 
 - Integraciones con Fragua/Lumbre u otros productos: **la idea es solo hacer la spec**.
-- Streaming token a token (el `http` de Hebra es request/response).
+- Streaming token a token: cada vuelta se pinta entera.
 - Colaboración multiusuario en vivo; extraer la UI de Lumbre/Palique; opción local del modelo.
 - Sincronización automática spec↔repo: la exportación es manual.
 

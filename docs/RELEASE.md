@@ -1,5 +1,16 @@
 # Release de especulador
 
+## 0.2.0 — PENDIENTE DE PUBLICAR
+
+- La IA la da Hebra (`api.ai`, API 2.7.0) con la cuenta de la persona: fuera la clave de Mistral,
+  el modelo, el tope de gasto y los ajustes del plugin.
+- Permisos: se quitan `secrets`, `http` y el host; se pide `ai` (opcional).
+- La clave guardada por versiones anteriores se queda en el llavero: borrarla exigiría seguir
+  pidiendo `secrets`. Quien no la use más puede revocarla en la consola de Mistral.
+- Necesita antes: Hebra con la API 2.7.0 y Soplo 6.9.0 desplegados. Con un Hebra anterior, el
+  plugin carga y dice que hay que actualizar.
+- Sin comprobar: el recorrido con Hebra y Soplo reales.
+
 ## 0.1.8 — PUBLICADA (2 ene 2027)
 
 - Release firmada: https://github.com/fodaveg/especulador/releases/tag/0.1.8
@@ -69,6 +80,6 @@ fodaveg/especulador --tag <tag>` y publicar el draft.
 - **Bundle ~7,4 MB** por Mermaid entero (carga perezosa en runtime, pero el asset pesa).
   Optimizable post-MVP con chunks.
 - **QA manual en Hebra real (Mac e iPhone) pendiente**: instalar desde el catálogo,
-  poner la clave en los ajustes del plugin y recorrer el criterio MVP
+  con la cuenta iniciada y recorrer el criterio MVP
   (crear spec conversando, ≥2 Mermaid, 3 decisiones pinchables, editar a mano después).
-- Sin llamada real a Mistral verificada en este entorno.
+- Sin llamada real a la IA de Hebra verificada en este entorno.

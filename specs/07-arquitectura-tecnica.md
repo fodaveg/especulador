@@ -12,18 +12,18 @@ instala desde Ajustes › Plugins; las versiones salen de las releases firmadas 
 #### Scenario: instalación
 
 Dado el plugin en el catálogo, cuando la persona lo instala, entonces Hebra muestra la hoja de
-permisos (capacidades y hosts) y el plugin queda activo con su vista en la columna lateral.
+permisos (capacidades) y el plugin queda activo con su vista en la columna lateral.
 
-### Requirement: secretos y hosts declarados
+### Requirement: sin claves ni red propia
 
-La clave de Mistral se guarda con la capacidad `secrets` de Hebra (el llavero) y no se vuelve a
-enseñar entera: solo sus cuatro últimos caracteres. Los hosts de la API van declarados en `network.hosts` del `hebra.json`, visibles al instalar. En web el `http`
-va por relé y solo a hosts exactos (por eso web queda fuera del MVP).
+El `hebra.json` pide `vault.read`, `vault.write` y `workspace`, y `ai` como opcional. No pide
+`secrets` ni `http` ni declara hosts: la IA la da Hebra (`01`). Al arrancar borra el modelo, el
+tope y el gasto que guardaron las versiones hasta la 0.1.8.
 
-#### Scenario: permiso de host
+#### Scenario: clave de una versión anterior
 
-Dado un host no declarado, cuando el plugin intenta llamarlo, entonces se rechaza con
-`host-not-declared` sin salir a la red. El único declarado es `api.eu.mistral.ai`.
+Dado un dispositivo donde una versión anterior guardó la clave de Mistral, cuando se actualiza,
+entonces el plugin no la lee ni la borra: sigue en el llavero.
 
 ### Requirement: catálogo de herramientas cerrado
 
@@ -41,8 +41,8 @@ no se ejecuta y el chat lo resuelve con texto o pregunta.
 ### Requirement: pruebas sin Hebra
 
 Los tests usan `createFakePluginApiV2` (API en memoria) y no necesitan una Hebra real.
-El host aplica los permisos y los hosts de `hebra.json`, y el turno pasa por el motor y por el
-`activate` reales: solo es de mentira lo que contesta Mistral. Soplo y `hebra-plugin-api` se
+El host aplica los permisos de `hebra.json`, y el turno pasa por el motor y por el
+`activate` reales: solo es de mentira lo que contesta la IA de Hebra. Soplo y `hebra-plugin-api` se
 declaran por ahora como dependencias `file:` de la máquina de David (ver `docs/RELEASE.md`).
 
 #### Scenario: test del chat
