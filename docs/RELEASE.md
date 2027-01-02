@@ -1,7 +1,8 @@
 # Release de especulador
 
-## 0.1.8 — SIN PUBLICAR
+## 0.1.8 — PUBLICADA (2 ene 2027)
 
+- Release firmada: https://github.com/fodaveg/especulador/releases/tag/0.1.8
 - El chat contesta: host europeo declarado, modelo con precio, clave y tope en los ajustes.
 - Ninguna escritura pisa a la persona, conflicto con tres salidas, carpeta por proyecto y el
   resto del repaso de la 0.1.7 (`decisiones.md`).
