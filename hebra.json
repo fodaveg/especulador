@@ -30,8 +30,8 @@
   },
   "shared": {},
   "files": {
-    "hebra-main.mjs": "sha256:983d97a5b8933b7086ae0b1b1f117504c4702f3443880595bd9e5de35070e3bc",
-    "hebra-styles.css": "sha256:ba469e8324feb02ce4df1dd8dc157ca429a758c69fb0919c066086f3955c5681"
+    "hebra-main.mjs": "sha256:4200469a430a2e013bb389b517a96d3b11eb3e2b6fb699fc3dc0041a8a4c9471",
+    "hebra-styles.css": "sha256:b95f1ac358e9eceaafe8f72e83956f9d11bbf026d17dca8e7ecebce5c0e8ae04"
   },
   "ageRating": "4+"
 }
