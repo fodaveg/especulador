@@ -1,7 +1,8 @@
 # Release de especulador
 
-## 0.2.0 — PENDIENTE DE PUBLICAR
+## 0.2.0 — PUBLICADA (2 ene 2027)
 
+- Release firmada: https://github.com/fodaveg/especulador/releases/tag/0.2.0
 - La IA la da Hebra (`api.ai`, API 2.7.0) con la cuenta de la persona: fuera la clave de Mistral,
   el modelo, el tope de gasto y los ajustes del plugin.
 - Permisos: se quitan `secrets`, `http` y el host; se pide `ai`.
