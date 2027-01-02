@@ -3,7 +3,7 @@
  * hace la persona; quién puede hablar en cada momento lo decide `conversation.ts`.
  */
 import { buildChoiceCard, type ChoiceCard } from './choice-card';
-import { button, element, icon, isSpent, spend, type IconName } from './dom';
+import { button, element, icon, isSpent, listen, spend, type IconName } from './dom';
 
 export type MessageKind = 'user' | 'assistant' | 'tool-ok' | 'tool-warn' | 'error';
 
@@ -72,12 +72,12 @@ export class ChatView implements ChatScreen {
       this.fitInput();
       onSend(text);
     };
-    form.addEventListener('submit', (event) => {
+    listen(form, 'submit', (event) => {
       event.preventDefault();
       submit();
     });
-    this.#input.addEventListener('input', () => this.fitInput());
-    this.#input.addEventListener('keydown', (event) => {
+    listen(this.#input, 'input', () => this.fitInput());
+    listen(this.#input, 'keydown', (event) => {
       if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
       event.preventDefault();
       submit();

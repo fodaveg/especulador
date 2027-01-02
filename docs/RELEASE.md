@@ -8,6 +8,7 @@
 - Icono `compass` (Hebra no tiene `sparkles` y pintaba un hueco) y desplegable, errores y opciones
   largas con su espacio.
 - El tope de gasto es por dispositivo y suma todas sus ventanas.
+- En el iPhone el chat ya no se queda en una línea, y al volver a abrir el panel sigue respondiendo.
 - Cambia el host que se pide al instalar (`api.eu.mistral.ai`) y se quitan dos permisos.
 - Sin comprobar: la llamada real a Mistral (no hay clave en el entorno de trabajo).
 

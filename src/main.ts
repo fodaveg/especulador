@@ -16,11 +16,11 @@ import { SpecDesk } from './spec-desk';
 import { SpecsFolder } from './specs/folder';
 import { createSpecSession } from './specs/session';
 import { ChatView } from './ui/chat-view';
-import { element } from './ui/dom';
+import { element, restoreListeners } from './ui/dom';
 import { askSpecsFolder } from './ui/folder-dialog';
+import { panelSize } from './ui/panel-size';
 import { buildSettingsPanel } from './ui/settings-panel';
 import { SpecToolbar } from './ui/spec-toolbar';
-import { apiVersionAtLeast } from './version';
 
 const WELCOME =
   'Hola. Abre una spec en el editor (o crea una con +) y la entrevistamos aquí: la voy escribiendo en la nota mientras hablamos.';
@@ -93,20 +93,19 @@ export async function activate(api: HebraPluginApi): Promise<void> {
   });
   api.ui.settingsPanel((el) => void el.append(buildSettingsPanel(el.ownerDocument, api, settings, ledger)));
 
-  // Desde la API 2.6 el marco puede ocupar todo el alto de la columna. En una Hebra anterior
-  // ese campo se ignora y el panel cae a una altura fija (specs/05).
-  const fill = apiVersionAtLeast(api.apiVersion, 2, 6);
+  const { fit, height } = panelSize(api.apiVersion, screen);
   api.ui.registerView({
     id: 'especulador-chat',
     title: 'Especulador',
     icon: 'compass',
     placement: 'column',
-    ...(fill ? { fit: 'fill' as const } : {}),
+    fit,
     mount(el) {
       panel ??= buildPanel(el.ownerDocument, api, desk, chat);
       const { root, shown } = panel;
-      root.classList.toggle('esp-fill', fill);
+      root.style.height = height;
       el.append(root);
+      restoreListeners(root);
       el.ownerDocument.defaultView?.requestAnimationFrame(shown);
 
       const followOpenNote = (): void =>

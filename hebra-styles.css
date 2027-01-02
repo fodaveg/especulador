@@ -6,12 +6,8 @@
    --space-*, --radius-control/--radius-sm/--radius-ui, --type-ui-*. Con fallbacks
    para no romperse si el tema no define alguna.
 
-   ALTURA (ESP-14, adaptativa): con un anfitrión de API >= 2.6.0 la vista se
-   registra con fit 'fill' y el root lleva la clase esp-fill (height:100%: el
-   marco ocupa todo el alto del hueco y los mensajes scrollean dentro, con el
-   input siempre abajo). Con un anfitrión anterior no se pide fill (el campo se
-   ignoraría y height:100% no resolvería con fit auto) y el root cae a la altura
-   de trabajo de ESP-13. */
+   ALTURA: la pone src/ui/panel-size.ts en el root. Los mensajes scrollean dentro
+   y el input queda siempre abajo. */
 
 /* Lo común a las tres superficies del plugin: el chat, los ajustes y el diálogo. */
 .esp-surface {
@@ -25,19 +21,11 @@
 .esp-root {
   display: flex;
   flex-direction: column;
-  /* Altura de trabajo (ESP-13) para anfitriones sin fit 'fill'. */
-  height: 780px;
   min-height: 0;
   background: var(--paper, Canvas);
   /* El bloque exterior lleva los radios del sistema y recorta su contenido. */
   border-radius: var(--radius-ui, 14px);
   overflow: hidden;
-}
-
-/* ESP-14: con fit 'fill' (anfitrión API >= 2.6.0) el root ocupa todo el alto
-   del hueco en vez de la altura de trabajo. */
-.esp-root.esp-fill {
-  height: 100%;
 }
 
 .esp-icon {

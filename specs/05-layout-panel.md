@@ -56,10 +56,27 @@ pulsación es de al menos 44×44 px y el foco se ve al navegar con teclado en Ma
 ### Requirement: el panel ocupa todo el alto del inspector (ESP-14, API 2.6.0)
 
 La vista se registra con `fit: 'fill'` cuando el anfitrión implementa la API 2.6.0
-(`apiVersionAtLeast(api.apiVersion, 2, 6)`), y el root lleva la clase `esp-fill`
-(`height: 100%`): el marco ocupa todo el alto del hueco, los mensajes scrollean
+(`src/ui/panel-size.ts`), y el root mide el 100%: el marco ocupa todo el alto del hueco, los mensajes scrollean
 dentro y el input queda siempre abajo. Con un anfitrión anterior no se pide `fit`
 y el root cae a la altura de trabajo de ESP-13 (780px), para no romperse.
+
+En un teléfono el panel es una hoja que mide lo que su contenido, así que `fill` no tiene alto
+que llenar: el chat se quedaba en una línea. Ahí el panel mide el 60% del alto de la pantalla.
+
+#### Scenario: iPhone
+
+Dado un iPhone, cuando David abre la vista «Especulador», entonces ve varios mensajes y el campo
+de texto entero sin ampliar la vista.
+
+### Requirement: cerrar el panel no pierde la conversación
+
+El panel es uno para toda la sesión. Cerrarlo no corta un turno, y al volver a abrirlo siguen los
+mensajes y todos sus botones responden.
+
+#### Scenario: volver a abrir el chat
+
+Dado un chat con mensajes, cuando se cierra el panel y se vuelve a abrir, entonces se ve la misma
+conversación y se puede enviar otro mensaje.
 
 #### Scenario: Hebra con API 2.6.0 o superior
 

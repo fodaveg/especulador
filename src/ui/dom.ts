@@ -61,7 +61,7 @@ export function spend(el: HTMLButtonElement): void {
 
 export const isSpent = (el: HTMLButtonElement): boolean => el.hasAttribute(SPENT);
 
-/** Un botón normal:nunca envía el formulario en el que esté. */
+/** Un botón normal: nunca envía el formulario en el que esté. */
 export function button(
   doc: Document,
   className: string,
@@ -70,6 +70,30 @@ export function button(
 ): HTMLButtonElement {
   const el = element(doc, 'button', className, ...children);
   el.type = 'button';
-  el.addEventListener('click', onClick);
+  listen(el, 'click', onClick);
   return el;
+}
+
+const listeners = new WeakMap<Element, (readonly [type: string, listener: EventListener])[]>();
+
+/** Escucha `type` en `el`, también después de `restoreListeners`. */
+export function listen<Type extends keyof HTMLElementEventMap>(
+  el: HTMLElement,
+  type: Type,
+  listener: (event: HTMLElementEventMap[Type]) => void
+): void {
+  const entry = [type, listener as EventListener] as const;
+  listeners.set(el, [...(listeners.get(el) ?? []), entry]);
+  el.addEventListener(...entry);
+}
+
+/**
+ * Devuelve a `root` y a lo que contiene lo que escuchaban. Al cerrar el panel, Hebra destruye su
+ * documento y el navegador les quita los eventos a los elementos que hay en él: montados otra
+ * vez se ven igual, pero ya no responden. Repetirlo no los duplica.
+ */
+export function restoreListeners(root: HTMLElement): void {
+  for (const el of [root, ...root.querySelectorAll('*')]) {
+    for (const entry of listeners.get(el) ?? []) el.addEventListener(...entry);
+  }
 }

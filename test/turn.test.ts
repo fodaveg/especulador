@@ -208,6 +208,21 @@ test('si Mistral no acepta la clave, se dice y se ofrecen los ajustes; si pide e
   assert.equal(plugin.chat.messages('assistant').at(-1), 'Ya.');
 });
 
+test('cerrar y volver a abrir el panel deja la conversación viva', async (t) => {
+  const { plugin } = await open(t, { key: '', steps: [{ text: 'Hola.' }, { text: 'Sigo aquí.' }] });
+  await plugin.say('uno');
+  const settings = plugin.openSettings();
+  settings.fill('input[type="password"]', KEY);
+  settings.click('Guardar');
+  await until('se guarda', () => settings.text.includes('Clave guardada'));
+
+  plugin.reopenChat();
+  await plugin.press('Reintentar');
+  await plugin.say('dos');
+  assert.deepEqual(plugin.chat.messages('user'), ['uno', 'dos']);
+  assert.deepEqual(plugin.chat.messages('assistant').slice(-2), ['Hola.', 'Sigo aquí.']);
+});
+
 test('un tope que no es un número mayor que cero no se guarda', async (t) => {
   const { fake, plugin } = await open(t);
   const settings = plugin.openSettings();

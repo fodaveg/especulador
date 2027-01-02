@@ -3,7 +3,7 @@
  * es una nota normal de Hebra, abierta en el editor.
  */
 import type { PluginNoteListItem } from 'hebra-plugin-api/v2';
-import { button, element, icon, type IconName } from './dom';
+import { button, element, icon, listen, type IconName } from './dom';
 
 export interface ToolbarHandlers {
   onSelect(specId: string): void;
@@ -25,7 +25,7 @@ export class SpecToolbar {
   constructor(doc: Document, handlers: ToolbarHandlers) {
     this.#select = element(doc, 'select', 'esp-select');
     this.#select.setAttribute('aria-label', 'Spec activa');
-    this.#select.addEventListener('change', () => {
+    listen(this.#select, 'change', () => {
       if (this.#select.value) handlers.onSelect(this.#select.value);
     });
     this.root = element(

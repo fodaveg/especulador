@@ -51,6 +51,29 @@ export class Surface {
   }
 }
 
+/** Lo que se crea en `doc` recuerda sus eventos; lo devuelto los quita, como el navegador al destruir un documento. */
+function trackListeners(doc: Document): (root: HTMLElement) => void {
+  const added: [HTMLElement, string, EventListener][] = [];
+  const createElement = doc.createElement.bind(doc);
+  doc.createElement = ((tag: string) => {
+    const el = createElement(tag);
+    const addEventListener = el.addEventListener.bind(el);
+    el.addEventListener = (type: string, listener: EventListener) => {
+      added.push([el, type, listener]);
+      addEventListener(type, listener);
+    };
+    return el;
+  }) as Document['createElement'];
+  return (root) => {
+    for (const [el, type, listener] of added) {
+      if (root.contains(el)) el.removeEventListener(type, listener);
+    }
+  };
+}
+
+/** La pantalla del ordenador. `screen` no existe en Node. */
+Object.assign(globalThis, { screen: { width: 1440, height: 900 } });
+
 export async function startPlugin(base: HebraPluginApi) {
   const window = new Window();
   const doc = window.document as unknown as Document;
@@ -59,10 +82,12 @@ export async function startPlugin(base: HebraPluginApi) {
   const dialogs: Surface[] = [];
   let settingsOpened = 0;
 
+  const dropListeners = trackListeners(doc);
+  const mountIn = (el: HTMLElement, mount: PluginMountFn): (() => void) => mount(el) ?? (() => {});
   const surface = (mount: PluginMountFn): Surface => {
     const el = doc.createElement('div');
     doc.body.append(el);
-    mount(el);
+    mountIn(el, mount);
     return new Surface(el);
   };
   const unregister: (() => void)[] = [];
@@ -90,7 +115,9 @@ export async function startPlugin(base: HebraPluginApi) {
   await activate({ ...base, ui } as HebraPluginApi);
   if (!view || !mountSettings) throw new Error('El plugin no ha registrado sus superficies');
 
-  const chat = surface(view.mount as PluginMountFn);
+  const chat = new Surface(doc.body.appendChild(doc.createElement('div')));
+  const mountChat = view.mount as PluginMountFn;
+  let unmountChat = mountIn(chat.el, mountChat);
   const input = chat.el.querySelector<HTMLTextAreaElement>('form textarea')!;
   const idle = (): Promise<void> => until('el turno termina', () => !input.disabled);
   const openSettings = mountSettings;
@@ -100,6 +127,12 @@ export async function startPlugin(base: HebraPluginApi) {
     settingsOpened: () => settingsOpened,
     openSettings: () => surface(openSettings),
     idle,
+    /** Cierra el panel y lo vuelve a abrir. Hebra destruye el marco antes de avisar al plugin. */
+    reopenChat(): void {
+      dropListeners(chat.el);
+      unmountChat();
+      unmountChat = mountIn(chat.el, mountChat);
+    },
     /** Escribe y envía, sin esperar a la respuesta. */
     type(text: string): void {
       chat.fill('form textarea', text);
