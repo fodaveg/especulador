@@ -11,6 +11,8 @@ import { createSpec, listSpecs, readNote, unreadableText } from './specs/store';
 
 export class SpecDesk {
   #titles = new Map<string, string>();
+  /** La nota activa de la que ya se ha avisado: Hebra repite el aviso de cambio sin que la nota cambie. */
+  #warnedId: string | null = null;
 
   constructor(
     private readonly api: HebraPluginApi,
@@ -29,15 +31,19 @@ export class SpecDesk {
    * La nota abierta pasa a ser la spec activa si está en una carpeta de especificaciones. Con
    * cualquier otra se mantiene la última, para no perder el hilo del chat.
    *
-   * Devuelve lo que la persona tiene que saber si la que acaba de abrir no se puede usar.
+   * Devuelve lo que la persona tiene que saber si la que acaba de abrir no se puede usar, una
+   * sola vez mientras siga siendo la nota activa.
    */
   async followOpenNote(): Promise<string | null> {
     const note = this.api.workspace.activeNote();
+    if (note?.id !== this.#warnedId) this.#warnedId = null;
     if (!note || !(await this.folder.isSpecs(note.folderId))) return null;
     if (this.api.workspace.activeNote()?.id !== note.id) return null;
     this.session.activeId = note.id;
     const read = await readNote(this.api, note.id);
-    return read.kind === 'locked' ? unreadableText(read) : null;
+    if (read.kind !== 'locked' || this.#warnedId === note.id) return null;
+    this.#warnedId = note.id;
+    return unreadableText(read);
   }
 
   /** Las specs del proyecto de la nota abierta, con la activa siempre entre ellas. */

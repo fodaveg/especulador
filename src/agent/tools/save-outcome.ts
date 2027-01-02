@@ -5,13 +5,19 @@ import { saved, unreadable, unresolved, type SpecToolOutcome } from './tool';
 type Saved = Extract<SaveResult, { kind: 'saved' }>;
 type Outcomes = { [Kind in SaveResult['kind']]: (result: Extract<SaveResult, { kind: Kind }>) => SpecToolOutcome };
 
+const withoutPerson = ({ person, ...outcome }: SpecToolOutcome): SpecToolOutcome => outcome;
+
 export function saveOutcome(
   result: SaveResult,
   noteId: string,
   savedText: (saved: Saved) => string
 ): SpecToolOutcome {
   const outcomes: Outcomes = {
-    saved: (result) => saved(noteId, savedText(result)),
+    // Lo repetido ya se le contó a la persona: solo contesta al modelo.
+    saved: (result) => {
+      const outcome = saved(noteId, savedText(result));
+      return result.repeated ? withoutPerson(outcome) : outcome;
+    },
     unseen: () =>
       unresolved('NO se ha escrito nada: todavía no has leído esta spec. Usa leer_spec_activa y vuelve a intentarlo.'),
     // `prepared` cierra el turno: la palabra es de la persona.

@@ -55,6 +55,30 @@ test('al abrir una spec que no se puede leer se avisa, y las demás siguen funci
   assert.deepEqual(idsOf(fake.ai.requests.at(-1)!), [usable.id]);
 });
 
+test('una spec excluida se avisa una vez mientras siga siendo la nota activa', async (t) => {
+  const app = await open(t);
+  const { fake, locked } = app;
+  const hidden = await seedSpec(fake, specTemplate('Otra'), 'Otro proyecto');
+  const second = await seedSpec(fake, specTemplate('Segunda'), 'Tercer proyecto');
+  locked.add(hidden.id).add(second.id);
+  const warned = (title: string): number =>
+    fake.recorded.notices.filter((notice) => JSON.stringify(notice).includes(`«${title}»`)).length;
+  const show = ({ id, folderId }: typeof hidden, title: string): void =>
+    fake.setActiveNote({ id, title, folderId } as never);
+
+  // Hebra vuelve a avisar de la misma nota cada vez que la repinta.
+  show(hidden, 'Otra');
+  show(hidden, 'Otra');
+  await until('avisa', () => warned('Otra') > 0);
+  show(hidden, 'Otra');
+  show(second, 'Segunda');
+  await until('avisa de la segunda', () => warned('Segunda') > 0);
+  assert.equal(warned('Otra'), 1);
+
+  show(hidden, 'Otra');
+  await until('al volver a ella avisa otra vez', () => warned('Otra') === 2);
+});
+
 test('una nota enlazada que no se puede leer se dice y no entra en noteIds', async (t) => {
   const { fake, spec, plugin, locked } = await open(t, { ...linking, turns: [...readBoth, { text: 'Sigo sin ella.' }] });
   locked.add(LINKED_ID);

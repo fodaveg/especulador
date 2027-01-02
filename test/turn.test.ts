@@ -135,3 +135,14 @@ test('con las vueltas agotadas no se dice que la respuesta era larga', async (t)
   await plugin.say('lee sin parar');
   assert.match(plugin.chat.messages('tool-warn').at(-1)!, /demasiadas vueltas/);
 });
+
+test('si el modelo vuelve a registrar la opción pinchada, la persona lo lee una sola vez', async (t) => {
+  const again = using(call('registrar_decision', { pregunta: '¿Cobro?', respuesta: 'Bizum' }));
+  const { fake, plugin } = await open(t, { turns: [ASK, again, { text: 'Apuntado.' }] });
+  await plugin.say('pregunta');
+  await plugin.press('Bizum');
+
+  const told = plugin.chat.messages('tool-ok').filter((text) => text.includes('Decisión registrada'));
+  assert.equal(told.length, 1);
+  assert.match(JSON.stringify(fake.ai.requests.at(-1)!.items.at(-1)), /Decisión registrada[^"]*«¿Cobro\?»/);
+});

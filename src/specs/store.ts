@@ -42,7 +42,8 @@ export type ReadResult = { kind: 'ok'; note: ReadableNote } | Unreadable;
 
 /** Cómo acaba un guardado que ya se ha decidido hacer. */
 export type WriteResult =
-  | { kind: 'saved'; found: boolean; revision: PluginNoteRevision }
+  /** `repeated`: ya estaba apuntado y no se ha escrito nada nuevo. */
+  | { kind: 'saved'; found: boolean; revision: PluginNoteRevision; repeated?: true }
   | { kind: 'conflict'; conflict: SpecConflict }
   | Unreadable;
 
@@ -137,7 +138,7 @@ export async function appendDecision(
   const entry = `${question}${oneLine(respuesta)}`;
   // Un turno que se repite vuelve a registrar lo mismo: ni se duplica ni obliga a releer.
   if (alreadyDecided(read.note.body, question, entry)) {
-    return { kind: 'saved', found: true, revision: read.note.revision };
+    return { kind: 'saved', found: true, revision: read.note.revision, repeated: true };
   }
   const line = `- ${new Date().toISOString().slice(0, 10)} ${entry}`;
   const result = await saveOver(api, session, read.note, (body) =>
