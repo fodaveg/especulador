@@ -1,7 +1,8 @@
 # Release de especulador
 
-## 0.2.1 — PENDIENTE
+## 0.2.1 — PUBLICADA (2 ene 2027)
 
+- Release firmada: https://github.com/fodaveg/especulador/releases/tag/0.2.1
 - Cada spec tiene su propia conversación: lo hablado de una ya no se mezcla con otra.
 - Lo que propone el chat y no has confirmado va marcado como «Propuesta sin confirmar:».
 - La sección Decisiones solo cambia al registrar una decisión: aceptar un cambio del chat no la
@@ -12,6 +13,10 @@
 - Enviar funciona en Chrome.
 - Límite conocido: el chat aún puede olvidar un dato o añadir algo sin marcar, así que conviene
   repasar la spec.
+- Probado el 2 ene 2027 en Hebra (navegador) con hebra-server, Soplo y Mistral reales en local. Sin
+  comprobar: la app instalada en Mac e iPhone.
+- Por aclarar: en Chrome, al escribir en la nota con el chat trabajando, Hebra avisa a veces de que el
+  panel toma el foco, y lo devuelve. No se sabe si es del plugin o de la prueba.
 
 ## 0.2.0 — PUBLICADA (2 ene 2027)
 
