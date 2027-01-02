@@ -619,3 +619,9 @@ test('una conversación con un id de llamada repetido y sin contestar se rechaza
   const open = { type: 'function_call', callId: 'abc', name: 'leer_spec_activa', argumentsJson: '{}' } as const;
   assert.ok(orderProblems([open, open]).includes('id de llamada repetido: abc'));
 });
+
+test('con las vueltas agotadas no se dice que la respuesta era larga', async (t) => {
+  const { plugin } = await open(t, { turns: Array.from({ length: SPEC_INTERVIEW_MAX_ROUNDS }, () => READ) });
+  await plugin.say('lee sin parar');
+  assert.match(plugin.chat.messages('tool-warn').at(-1)!, /demasiadas vueltas/);
+});

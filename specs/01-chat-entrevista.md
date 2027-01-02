@@ -50,6 +50,11 @@ entonces la persona ve qué ha hecho en una línea, nunca el cuerpo de la nota q
 Dado una respuesta que llega al límite de longitud, cuando termina, entonces se enseña lo
 recibido y se dice que está cortada.
 
+#### Scenario: demasiadas vueltas
+
+Dado un turno que agota sus vueltas, cuando se para, entonces se dice que se ha parado sin
+terminar, no que la respuesta fuera larga.
+
 ### Requirement: una cosa a la vez
 
 Mientras hay un turno en marcha no se puede empezar otro: se apagan el campo, Enviar,

@@ -3,7 +3,7 @@
  * herramientas de specs. Cada turno sale como una serie de sucesos para la persona, en el
  * orden en que pasan; el texto no llega letra a letra, sino entero al cerrar cada vuelta.
  */
-import { isTruncatingEnd, runChat, type ChatEnd } from '@fodaveg/soplo/chat';
+import { runChat, type ChatEnd } from '@fodaveg/soplo/chat';
 import type { ModelItem, StreamingChatModel } from '@fodaveg/soplo/core';
 import { SPEC_INTERVIEW_MAX_ROUNDS } from '@fodaveg/soplo/tasks';
 import { deliverReads, forgetReads, forgetSeen, type SpecSession } from '../specs/session';
@@ -21,9 +21,13 @@ export type TurnEvent = { type: 'text'; text: string } | PersonEvent;
 /** El modelo de un turno; `noteIds` da las notas cuyo contenido va en cada petición. */
 export type MotorFactory = (noteIds: () => readonly string[]) => StreamingChatModel;
 
-const TRUNCATED: TurnEvent = {
-  type: 'problem',
-  text: 'La respuesta se ha cortado por larga. Pide que siga, o que lo haga por partes.'
+/** Qué se dice cuando la respuesta queda a medias, según el tope que la ha cortado. */
+const CUT_SHORT: Partial<Record<ChatEnd['reason'], TurnEvent>> = {
+  max_output: { type: 'problem', text: 'La respuesta se ha cortado por larga. Pide que siga, o que lo haga por partes.' },
+  max_rounds: {
+    type: 'problem',
+    text: 'La IA ha dado demasiadas vueltas y se ha parado sin terminar. Mira la nota y pide solo lo que falte.'
+  }
 };
 const NO_ANSWER: TurnEvent = { type: 'problem', text: 'La IA ha terminado sin contestar nada. Prueba a decirlo de otra forma.' };
 
@@ -153,7 +157,8 @@ export class ChatSession {
     }
     yield* flush();
     if (!end) throw new Error('La conversación ha terminado sin cerrarse.');
-    if (isTruncatingEnd(end.reason)) yield TRUNCATED;
+    const cut = CUT_SHORT[end.reason];
+    if (cut) yield cut;
     else if (silent) yield NO_ANSWER;
     return end;
   }
