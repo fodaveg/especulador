@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { SPEC_INTERVIEW_MAX_ROUNDS } from '@fodaveg/soplo/tasks';
 import { type HebraPluginApi } from 'hebra-plugin-api/v2';
 import { createMotor, CHOSEN_BY_HOST } from '../src/agent/motor';
+import { extractSection } from '../src/specs/sections';
 import { specTemplate } from '../src/specs/store';
 import { bodyOf, deviceStorage, makeFake, orderProblems, seedSpec, DECLARED } from './helpers';
 import { startPlugin, until } from './plugin';
@@ -41,7 +42,7 @@ test('el cierre de una pregunta dice la pregunta y sus opciones', async (t) => {
   await plugin.say('pregunta');
   await plugin.say('ninguna de las dos');
   const closing = fake.ai.requests[1].items.at(-2)!;
-  assert.deepEqual(closing, { type: 'message', role: 'assistant', content: 'He preguntado: ¿Cobro?\nOpciones: Tarjeta / Bizum' });
+  assert.deepEqual(closing, { type: 'message', role: 'assistant', content: 'He preguntado: ¿Cobro?\nOpciones: Tarjeta / Bizum\nLa persona todavía no ha elegido ninguna.' });
 });
 
 test('con un turno en marcha no se puede pedir una conversación nueva', async (t) => {
@@ -136,13 +137,18 @@ test('con las vueltas agotadas no se dice que la respuesta era larga', async (t)
   assert.match(plugin.chat.messages('tool-warn').at(-1)!, /demasiadas vueltas/);
 });
 
-test('si el modelo vuelve a registrar la opción pinchada, la persona lo lee una sola vez', async (t) => {
-  const again = using(call('registrar_decision', { pregunta: '¿Cobro?', respuesta: 'Bizum' }));
-  const { fake, plugin } = await open(t, { turns: [ASK, again, { text: 'Apuntado.' }] });
+test('si el modelo vuelve a registrar la opción pinchada con otra redacción, queda una sola vez', async (t) => {
+  const again = using(call('registrar_decision', { pregunta: '¿Cómo se cobra?', respuesta: 'Con Bizum' }));
+  const { fake, spec, plugin } = await open(t, { turns: [ASK, again, { text: 'Apuntado.' }, again, { text: 'Cambiado.' }] });
   await plugin.say('pregunta');
   await plugin.press('Bizum');
 
   const told = plugin.chat.messages('tool-ok').filter((text) => text.includes('Decisión registrada'));
   assert.equal(told.length, 1);
   assert.match(JSON.stringify(fake.ai.requests.at(-1)!.items.at(-1)), /Decisión registrada[^"]*«¿Cobro\?»/);
+  const decisions = async () => extractSection(await bodyOf(fake, spec.id), 'Decisiones')!.split('\n');
+  assert.equal((await decisions()).length, 1);
+
+  await plugin.say('mejor apúntalo de otra forma');
+  assert.equal((await decisions()).length, 2, 'en el turno siguiente ya se puede registrar otra');
 });

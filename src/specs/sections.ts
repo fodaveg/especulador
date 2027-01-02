@@ -142,3 +142,5 @@ export function editSection(
 export function appendBlock(current: string, block: string, separator: string): string {
   return current === '' ? block : `${current}${separator}${block}`;
 }
+
+export const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');

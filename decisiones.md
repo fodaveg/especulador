@@ -278,3 +278,15 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
 - **Notas que Hebra no deja leer** (protegidas, excluidas de la IA o en la papelera): llegan sin
   texto. La persona ve cuál es y qué puede hacer; al modelo no le llega ni su título, y las demás
   notas siguen sirviendo.
+
+## ESP-17 — la spec recoge lo que ha dicho la persona (2 ene 2027)
+
+- **Propuestas aparte:** `reescribir_seccion` separa los requisitos (`contenido`) de lo que pone el
+  modelo (`escenarios` y `sugerencias`), y el código marca lo segundo. Medido con
+  `mistral-small-2603`: pedirle que marcara él lo suyo, o que citara antes lo dicho, no bastaba.
+- **Reparto:** qué es un requisito y qué una propuesta lo dicen las instrucciones de Soplo (6.9.1);
+  dónde va cada cosa, los parámetros de la herramienta.
+- **Decisiones:** se compara la sección antes y después del cambio, no el encabezado pedido, porque
+  también se llega a ella por un subapartado, por el título o con otro «Decisiones» delante.
+- **Opción pinchada:** la registra el plugin y el modelo volvía a llamar a `registrar_decision`. En
+  ese turno la herramienta contesta lo ya registrado, sin comparar textos.

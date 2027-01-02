@@ -37,7 +37,7 @@ const SEEN: { [Type in PersonEvent['type']]: (event: Extract<PersonEvent, { type
   problem: () => 'He avisado a la persona de que algo no se ha podido hacer.',
   created: ({ title }) => `He creado la spec «${title}».`,
   question: ({ pregunta, opciones }) =>
-    `He preguntado: ${pregunta}\nOpciones: ${opciones.map(({ texto }) => texto).join(' / ')}`,
+    `He preguntado: ${pregunta}\nOpciones: ${opciones.map(({ texto }) => texto).join(' / ')}\nLa persona todavía no ha elegido ninguna.`,
   conflict: () => 'La persona está eligiendo entre su texto y mi cambio; no he escrito nada.'
 };
 

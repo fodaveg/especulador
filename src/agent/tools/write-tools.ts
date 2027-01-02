@@ -1,10 +1,11 @@
 /** Escritura en la spec del turno. Ninguna pisa un cambio de la persona (`specs/store.ts`). */
 import { appendMermaidBlock, replaceMermaidBlock } from '../../specs/mermaid-block';
+import { withProposals } from '../../specs/proposals';
 import { replaceSection } from '../../specs/sections';
 import { appendDecision, createSpec, decisionRecordedText, writeAsAgent } from '../../specs/store';
 import { validateMermaid } from '../mermaid';
 import { saveOutcome } from './save-outcome';
-import { NO_ACTIVE_SPEC, textOf, unresolved, type SpecTool } from './tool';
+import { NO_ACTIVE_SPEC, textOf, textsOf, unresolved, type SpecTool } from './tool';
 
 export const createSpecTool: SpecTool = {
   def: {
@@ -43,14 +44,30 @@ export const rewriteSection: SpecTool = {
   def: {
     name: 'reescribir_seccion',
     description:
-      'Reescribe una sección de la spec activa (Producto, Técnico, Decisiones u otra por su encabezado). Exige haberla leído antes. Si la persona cambió la nota después de tu lectura, no escribe y decide ella.',
+      'Reescribe una sección de la spec activa (Producto, Técnico u otra por su encabezado, menos Decisiones). Exige haberla leído antes. Si la persona cambió la nota después de tu lectura, no escribe y decide ella.',
     parameters: {
       type: 'object',
       properties: {
         seccion: { type: 'string', description: 'Título del encabezado de la sección' },
-        contenido: { type: 'string', description: 'Contenido Markdown nuevo, sin repetir el encabezado' }
+        contenido: {
+          type: 'string',
+          description:
+            'Los requisitos de la sección entera, en Markdown y sin su encabezado: los que ya tenía y lo que ha dicho la persona, con todos sus datos. Lo que tú has preguntado y ella no ha contestado no es un requisito'
+        },
+        escenarios: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'El escenario observable de cada requisito, en una línea: «Dado …, cuando …, entonces …». Lo redactas tú, así que se guarda marcado como propuesta sin confirmar'
+        },
+        sugerencias: {
+          type: 'array',
+          items: { type: 'string' },
+          description:
+            'Las funciones, datos, límites o tecnologías que se te ocurren a ti. Se guardan marcadas como propuesta sin confirmar'
+        }
       },
-      required: ['seccion', 'contenido']
+      required: ['seccion', 'contenido', 'escenarios', 'sugerencias']
     }
   },
   async run(input, { api, session, specId }) {
@@ -58,7 +75,8 @@ export const rewriteSection: SpecTool = {
     const contenido = textOf(input, 'contenido');
     if (!seccion || !contenido) return unresolved('Faltan la sección o el contenido.');
     if (!specId) return NO_ACTIVE_SPEC;
-    const result = await writeAsAgent(api, session, specId, (body) => replaceSection(body, seccion, contenido));
+    const text = withProposals(contenido, [...textsOf(input, 'escenarios'), ...textsOf(input, 'sugerencias')]);
+    const result = await writeAsAgent(api, session, specId, (body) => replaceSection(body, seccion, text));
     return saveOutcome(result, specId, ({ found }) =>
       found ? `Sección «${seccion}» actualizada.` : `Sección «${seccion}» añadida al final de la spec.`
     );
@@ -79,7 +97,8 @@ export const recordDecision: SpecTool = {
       required: ['pregunta', 'respuesta']
     }
   },
-  async run(input, { api, session, specId }) {
+  async run(input, { api, session, specId, pickedDecision }) {
+    if (pickedDecision) return pickedDecision;
     const pregunta = textOf(input, 'pregunta');
     const respuesta = textOf(input, 'respuesta');
     if (!pregunta || !respuesta) return unresolved('Faltan la pregunta o la respuesta.');

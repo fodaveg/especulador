@@ -21,7 +21,8 @@ respuesta libre y el chat la tiene en cuenta.
 
 Cada decisión respondida se registra en la sección `Decisiones` de la spec: fecha, pregunta y
 opción elegida (o texto libre). Si la última respuesta apuntada a esa pregunta ya es esa, no se
-añade otra línea.
+añade otra línea. Una opción pinchada la registra el plugin: en ese turno el chat no puede registrar
+ninguna más, aunque redacte la pregunta de otra forma.
 
 #### Scenario: trazabilidad
 

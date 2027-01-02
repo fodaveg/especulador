@@ -5,12 +5,13 @@
  * - El modelo solo escribe sobre un texto que ha visto (`session.seen`). Si la nota cambió
  *   después, queda un conflicto (`session.conflicts`) y decide la persona.
  * - Mientras haya un conflicto pendiente en una nota, el modelo no escribe en ella.
+ * - La sección Decisiones solo cambia al registrar una (`appendDecision`).
  * - Todo guardado lleva la revisión leída; si choca, Hebra deja una copia y aquí queda
  *   también como conflicto.
  */
 import type { HebraPluginApi, PluginNote, PluginNoteListItem, PluginNoteRevision } from 'hebra-plugin-api/v2';
 import { frontmatter } from './frontmatter';
-import { appendBlock, editSection, extractSection } from './sections';
+import { appendBlock, editSection, extractSection, oneLine } from './sections';
 import {
   markWritten,
   requireReread,
@@ -52,7 +53,9 @@ export type SaveResult =
   /** El modelo todavía no ha leído la nota. */
   | { kind: 'unseen' }
   /** Ya había un conflicto sin resolver en la nota. */
-  | { kind: 'pending' };
+  | { kind: 'pending' }
+  /** El cambio tocaba la sección Decisiones. */
+  | { kind: 'decisions' };
 
 /** Todas las notas de la carpeta de especificaciones. */
 export async function listSpecs(api: HebraPluginApi, folderId: string): Promise<PluginNoteListItem[]> {
@@ -108,6 +111,7 @@ export async function writeAsAgent(
   if (read.kind !== 'ok') return read;
   const seen = session.seen.get(id);
   if (!seen) return { kind: 'unseen' };
+  if (changesDecisions(read.note.body, edit)) return { kind: 'decisions' };
   if (!sameRevision(seen, read.note.revision)) {
     return { kind: 'conflict', conflict: openConflict(session, read.note, edit) };
   }
@@ -115,6 +119,13 @@ export async function writeAsAgent(
   if (result.kind === 'saved') markWritten(session, id, result.revision);
   return result;
 }
+
+/**
+ * Si `edit` deja distinta la sección Decisiones. Se compara el resultado y no el encabezado pedido:
+ * también se llega a ella por un subapartado suyo, por el título de la nota o con otro «Decisiones» delante.
+ */
+const changesDecisions = (body: string, edit: SpecEdit): boolean =>
+  extractSection(edit(body).body, DECISIONS_SECTION) !== extractSection(body, DECISIONS_SECTION);
 
 /** Con qué se cuenta que una decisión ha quedado apuntada. */
 export const decisionRecordedText = (pregunta: string): string =>
@@ -147,8 +158,6 @@ export async function appendDecision(
   requireReread(session, id);
   return result;
 }
-
-const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');
 
 const unpunctuated = (text: string): string => text.replace(/[.\s]+$/, '');
 

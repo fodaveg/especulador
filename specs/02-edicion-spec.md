@@ -54,6 +54,26 @@ aceptar lo del chat, o fusionar a mano. No escribe hasta que ella elija.
   cambiar, no se escribe y se enseña el diff nuevo.
 - **Fusionar a mano**: se abre la nota y el texto del chat queda a la vista para copiarlo.
 
+### Requirement: lo que propone el chat va marcado
+
+Los requisitos de una sección son lo que ha dicho la persona. Los escenarios y las sugerencias del
+chat se guardan detrás, cada uno con la marca «Propuesta sin confirmar:», que la pone el código.
+
+#### Scenario: sugerencia del chat
+
+Dado que el chat reescribe una sección y añade una sugerencia suya, cuando se guarda, entonces la
+sugerencia aparece detrás de los requisitos con su marca.
+
+### Requirement: Decisiones solo cambia al registrar una
+
+Ningún cambio del chat en otra sección modifica la sección `Decisiones`, tampoco a través de un
+subapartado suyo o del título de la nota. Lo comprueba el código.
+
+#### Scenario: reescribir Decisiones
+
+Dado una spec con decisiones, cuando el chat intenta reescribir esa sección o poner en ella un
+diagrama, entonces la nota no cambia y el chat recibe que solo cambia registrando una decisión.
+
 ### Requirement: una sección no se parte
 
 Los encabezados que traiga el contenido nuevo de una sección quedan por debajo del encabezado de

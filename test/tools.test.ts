@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPEC_TOOLS } from '../src/agent/tools';
 import type { SpecToolOutcome, Turn } from '../src/agent/tools/tool';
+import { deliverReads } from '../src/specs/session';
+import { extractSection } from '../src/specs/sections';
 import { specTemplate } from '../src/specs/store';
 import { bodyOf, makeFake, makeTurn, seedSpec, withFiles } from './helpers';
 
@@ -76,6 +78,52 @@ test('insertar_mermaid no guarda un diagrama que no se puede leer', async () => 
   assert.equal(outcome.status, 'unresolved');
   assert.match(outcome.output, /no es válido/);
   assert.equal(await bodyOf(fake, spec.id), before);
+});
+
+test('Decisiones no cambia ni con reescribir_seccion ni con insertar_mermaid, se llegue a ella como se llegue', async () => {
+  const fake = makeFake();
+  const spec = await seedSpec(fake, `${specTemplate('T')}\n### Antiguas\n\n- Se paga en el club\n`);
+  const turn = makeTurn(fake.api, spec.id);
+  await use('leer_spec_activa', {}, turn);
+  deliverReads(turn.session);
+  const before = await bodyOf(fake, spec.id);
+  const attempts: [string, Record<string, unknown>][] = [
+    ['reescribir_seccion', { seccion: ' DECISIONES ', contenido: '- Inventada' }],
+    ['reescribir_seccion', { seccion: 'Antiguas', contenido: '- Inventada' }],
+    ['reescribir_seccion', { seccion: 'T', contenido: 'Todo nuevo' }],
+    ['reescribir_seccion', { seccion: 'Producto', contenido: '## Decisiones\n\n- Inventada' }],
+    ['insertar_mermaid', { seccion: 'decisiones', codigo: 'graph TD\n  A-->B' }]
+  ];
+  for (const [name, input] of attempts) {
+    const outcome = await use(name, input, turn);
+    assert.equal(outcome.status, 'unresolved', JSON.stringify(input));
+    assert.match(outcome.output, /solo cambia con registrar_decision/);
+    assert.equal(await bodyOf(fake, spec.id), before);
+  }
+  assert.equal((await use('reescribir_seccion', { seccion: 'Producto', contenido: 'Nuevo' }, turn)).status, 'read');
+  assert.equal((await use('registrar_decision', { pregunta: '¿P?', respuesta: 'R' }, turn)).status, 'read');
+  assert.match(await bodyOf(fake, spec.id), /## Producto\n\nNuevo[^]*\*\*¿P\?\*\*: R/);
+});
+
+test('lo que pone el modelo se guarda detrás de los requisitos, con una sola marca y sin repetirse', async () => {
+  const fake = makeFake();
+  const spec = await seedSpec(fake, specTemplate('T'));
+  const turn = makeTurn(fake.api, spec.id);
+  await use('leer_spec_activa', {}, turn);
+  deliverReads(turn.session);
+  const escenarios = ['Dado un socio,\ncuando reserva, entonces queda apuntada'];
+  const sugerencias = ['Propuesta: Avisar por correo', ' ', 7];
+  const saved = [
+    'Se reserva pista.',
+    '',
+    '- Propuesta sin confirmar: Dado un socio, cuando reserva, entonces queda apuntada',
+    '- Propuesta sin confirmar: Avisar por correo'
+  ].join('\n');
+
+  await use('reescribir_seccion', { seccion: 'Producto', contenido: 'Se reserva pista.', escenarios, sugerencias }, turn);
+  assert.equal(extractSection(await bodyOf(fake, spec.id), 'Producto'), saved);
+  await use('reescribir_seccion', { seccion: 'Producto', contenido: saved, escenarios, sugerencias }, turn);
+  assert.equal(extractSection(await bodyOf(fake, spec.id), 'Producto'), saved);
 });
 
 test('exportar_spec deja la sección en la carpeta de la spec y rechaza otro alcance', async () => {

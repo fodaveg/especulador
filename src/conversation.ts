@@ -90,7 +90,8 @@ export class Conversation {
   async #recordDecision(turn: Turn, specId: string, pregunta: string, respuesta: string): Promise<void> {
     try {
       const result = await appendDecision(turn.api, turn.session, specId, pregunta, respuesta);
-      const { person } = saveOutcome(result, specId, () => decisionRecordedText(pregunta));
+      const { person, status, output } = saveOutcome(result, specId, () => decisionRecordedText(pregunta));
+      turn.pickedDecision = { status, output };
       if (person) this.#show(person, turn);
     } catch (error) {
       this.deps.screen.say('tool-warn', `No se ha podido registrar la decisión: ${errorText(error)}`);

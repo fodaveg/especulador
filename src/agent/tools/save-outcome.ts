@@ -29,6 +29,8 @@ export function saveOutcome(
     }),
     pending: () =>
       unresolved('NO se ha escrito nada: la persona todavía tiene que decidir sobre tu cambio anterior en esta spec.'),
+    decisions: () =>
+      unresolved('NO se ha escrito nada: ese cambio tocaba la sección Decisiones, que solo cambia con registrar_decision.'),
     locked: unreadable,
     missing: unreadable
   };

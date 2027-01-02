@@ -32,6 +32,11 @@ export interface Turn {
   readonly session: SpecSession;
   /** Solo la cambia `crear_spec`. */
   specId: string | null;
+  /**
+   * Lo que se contesta al modelo sobre la opción pinchada que abrió el turno, ya registrada. La persona
+   * no ha dicho nada más, así que en ese turno no queda otra decisión que registrar.
+   */
+  pickedDecision?: ChatToolOutcome;
   /** La carpeta de specs del proyecto con el que empezó el turno; `null` si la persona no la elige. */
   resolveFolder(): Promise<string | null>;
 }
@@ -93,4 +98,11 @@ export const NO_ACTIVE_SPEC = unresolved(
 export function textOf(input: ToolInput, key: string): string | undefined {
   const value = input[key];
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
+/** Los textos no vacíos de una lista; ninguno si no lo es. */
+export function textsOf(input: ToolInput, key: string): string[] {
+  const value = input[key];
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((text: unknown) => (typeof text === 'string' && text.trim() !== '' ? [text.trim()] : []));
 }

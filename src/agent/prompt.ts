@@ -25,5 +25,5 @@ function activeSpecFact(spec: ReadResult | null): string {
 
 /** Lo propio más la spec de este turno: la persona pudo cambiar de spec desde el anterior. */
 export function systemPrompt(spec: ReadResult | null): string {
-  return specInterviewSystemPrompt({ context: `${CONTEXT}\n\n${activeSpecFact(spec)}`, version: '1' });
+  return specInterviewSystemPrompt({ context: `${CONTEXT}\n\n${activeSpecFact(spec)}`, version: '2' });
 }
