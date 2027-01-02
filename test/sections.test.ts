@@ -61,3 +61,15 @@ test('linkedNoteIds reconoce las dos formas de enlace y no repite', () => {
   const body = `[a](hebra://note/${a}) [b](https://app.hebra.pro/note/${b}) hebra://note/${a}`;
   assert.deepEqual(linkedNoteIds(body), [a, b.toLowerCase()]);
 });
+
+test('los encabezados del contenido quedan por debajo de la sección: reescribir no duplica', () => {
+  const content = '## Descripción\n\ntexto\n\n```md\n## ejemplo\n```\n\n### Detalle\n\nmás';
+  const once = replaceSection(specTemplate('T'), 'Producto', content).body;
+  assert.ok(once.includes('## Producto\n\n### Descripción\n\ntexto\n\n```md\n## ejemplo\n```\n\n#### Detalle\n\nmás\n\n## Técnico'));
+  assert.equal(replaceSection(once, 'Producto', content).body, once);
+});
+
+test('una sección nueva tampoco se parte con sus propios encabezados', () => {
+  const result = replaceSection(specTemplate('T'), 'Nueva', '# Uno\n\n## Dos');
+  assert.equal(extractSection(result.body, 'Nueva'), '### Uno\n\n#### Dos');
+});

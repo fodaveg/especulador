@@ -54,6 +54,16 @@ aceptar lo del chat, o fusionar a mano. No escribe hasta que ella elija.
   cambiar, no se escribe y se enseña el diff nuevo.
 - **Fusionar a mano**: se abre la nota y el texto del chat queda a la vista para copiarlo.
 
+### Requirement: una sección no se parte
+
+Los encabezados que traiga el contenido nuevo de una sección quedan por debajo del encabezado de
+la sección.
+
+#### Scenario: reescribir con subapartados
+
+Dado un contenido con encabezados del mismo nivel que la sección, cuando el chat la reescribe dos
+veces, entonces la nota no repite ningún apartado.
+
 ### Requirement: notas protegidas intactas
 
 Las notas protegidas por Hebra (`note-locked`) no se modifican; el chat lo informa.

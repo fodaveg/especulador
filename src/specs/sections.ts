@@ -17,6 +17,7 @@ export interface FencedBlock {
 interface SectionRange {
   readonly start: number;
   readonly end: number;
+  readonly level: number;
 }
 
 export interface SectionEdit {
@@ -60,8 +61,11 @@ export function frontmatterEnd(lines: readonly string[]): number {
   return closing === -1 ? 0 : closing + 1;
 }
 
-function headingsOf(lines: readonly string[]): { line: number; level: number; title: string }[] {
-  const firstLine = frontmatterEnd(lines);
+/** Los encabezados de `lines` a partir de `firstLine`: por defecto, la que sigue al frontmatter. */
+function headingsOf(
+  lines: readonly string[],
+  firstLine = frontmatterEnd(lines)
+): { line: number; level: number; title: string }[] {
   const blocks = fencedBlocks(lines.slice(firstLine)).map(({ start, end }) => ({
     start: start + firstLine,
     end: end + firstLine
@@ -80,7 +84,7 @@ function findSection(lines: readonly string[], section: string): SectionRange | 
   if (index === -1) return null;
   const heading = headings[index];
   const next = headings.slice(index + 1).find(({ level }) => level <= heading.level);
-  return { start: heading.line, end: next?.line ?? lines.length };
+  return { start: heading.line, end: next?.line ?? lines.length, level: heading.level };
 }
 
 /** Quita las líneas vacías de los extremos sin tocar la sangría de la primera con texto. */
@@ -93,14 +97,35 @@ export function extractSection(body: string, section: string): string | null {
   return range ? trimBlankLines(lines.slice(range.start + 1, range.end).join('\n')) : null;
 }
 
+/**
+ * `content` con sus encabezados por debajo de `level`. Uno de ese nivel o superior partiría la
+ * sección: lo que le sigue quedaría fuera y la próxima reescritura lo dejaría repetido.
+ */
+function nestedUnder(level: number, content: string): string {
+  const lines = content.split('\n');
+  const headings = headingsOf(lines, 0);
+  const shift = level + 1 - Math.min(...headings.map((heading) => heading.level));
+  if (shift <= 0) return content;
+  for (const heading of headings) {
+    lines[heading.line] = lines[heading.line].replace(/#{1,6}/, '#'.repeat(Math.min(6, heading.level + shift)));
+  }
+  return lines.join('\n');
+}
+
+/** El nivel de las secciones que se añaden a una spec. */
+const NEW_SECTION_LEVEL = 2;
+
 /** Sustituye el contenido de una sección, o la añade al final si no existe. */
 export function replaceSection(body: string, section: string, content: string): SectionEdit {
   const lines = body.split('\n');
   const range = findSection(lines, section);
+  const level = range?.level ?? NEW_SECTION_LEVEL;
+  const text = nestedUnder(level, trimBlankLines(content));
   if (!range) {
-    return { body: `${body.trimEnd()}\n\n## ${section.trim()}\n\n${trimBlankLines(content)}\n`, found: false };
+    const heading = `${'#'.repeat(level)} ${section.trim()}`;
+    return { body: `${body.trimEnd()}\n\n${heading}\n\n${text}\n`, found: false };
   }
-  const edited = [...lines.slice(0, range.start + 1), '', trimBlankLines(content), '', ...lines.slice(range.end)];
+  const edited = [...lines.slice(0, range.start + 1), '', text, '', ...lines.slice(range.end)];
   return { body: edited.join('\n'), found: true };
 }
 
