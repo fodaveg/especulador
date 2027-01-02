@@ -1,7 +1,7 @@
 /** Escritura en la spec del turno. Ninguna pisa un cambio de la persona (`specs/store.ts`). */
 import { appendMermaidBlock, replaceMermaidBlock } from '../../specs/mermaid-block';
 import { withProposals } from '../../specs/proposals';
-import { replaceSection, withoutOwnHeading } from '../../specs/sections';
+import { editSection, withoutOwnHeading } from '../../specs/sections';
 import { appendDecision, createSpec, decisionRecordedText, writeAsAgent } from '../../specs/store';
 import { validateMermaid } from '../mermaid';
 import { saveOutcome } from './save-outcome';
@@ -51,7 +51,7 @@ export const rewriteSection: SpecTool = {
         contenido: {
           type: 'string',
           description:
-            'Los requisitos de la sección entera, en Markdown y sin su encabezado: los que ya tenía, lo que ha dicho la persona, con todos sus datos, y las propuestas que ha confirmado, también un escenario, ya sin marca. Lo que tú has preguntado y ella no ha contestado no es un requisito'
+            'Los requisitos de la sección entera, en Markdown y sin su encabezado: los que ya tenía, lo que ha dicho la persona, con todos sus datos, y las propuestas que ha confirmado, también un escenario, ya sin marca. Lo que tú has preguntado y ella no ha contestado no es un requisito. Si no ha dicho nada para esta sección, se deja vacío'
         },
         escenarios: {
           type: 'array',
@@ -66,22 +66,27 @@ export const rewriteSection: SpecTool = {
             'Las funciones, datos, límites o tecnologías que se te ocurren a ti. Se guardan marcadas como propuesta sin confirmar'
         }
       },
-      required: ['seccion', 'contenido', 'escenarios', 'sugerencias']
+      required: ['seccion', 'escenarios', 'sugerencias']
     }
   },
   async run(input, { api, session, specId }) {
     const seccion = textOf(input, 'seccion');
-    const contenido = textOf(input, 'contenido');
-    const requisitos = seccion && contenido ? withoutOwnHeading(seccion, contenido) : '';
-    if (!seccion || !requisitos) return unresolved('Faltan la sección o el contenido.');
+    if (!seccion) return unresolved('Falta la sección.');
+    const requisitos = withoutOwnHeading(seccion, textOf(input, 'contenido') ?? '');
     const escenarios = textsOf(input, 'escenarios');
     const sugerencias = textsOf(input, 'sugerencias');
     if (!escenarios || !sugerencias) {
       return unresolved('NO se ha escrito nada: escenarios y sugerencias van como listas de textos, vacías si no hay ninguno.');
     }
+    const proposals = [...escenarios, ...sugerencias];
+    if (!requisitos && proposals.every((text) => text.trim() === '')) {
+      return unresolved('NO se ha escrito nada: no hay requisitos, escenarios ni sugerencias.');
+    }
     if (!specId) return NO_ACTIVE_SPEC;
-    const text = withProposals(requisitos, [...escenarios, ...sugerencias]);
-    const result = await writeAsAgent(api, session, specId, (body) => replaceSection(body, seccion, text));
+    // Sin requisitos nuevos, las propuestas se añaden a lo que la sección diga al guardar.
+    const result = await writeAsAgent(api, session, specId, (body) =>
+      editSection(body, seccion, (current) => withProposals(requisitos || current, proposals))
+    );
     return saveOutcome(result, specId, ({ found }) =>
       found ? `Sección «${seccion}» actualizada.` : `Sección «${seccion}» añadida al final de la spec.`
     );

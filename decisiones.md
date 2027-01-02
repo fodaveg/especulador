@@ -292,6 +292,13 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
   guarda viaja con el cambio: se aplica igual al aceptar un conflicto.
 - **Propuestas:** se comparan líneas enteras, sin viñeta, negrita, marca ni punto final. La que ya está
   sin marca se da por confirmada.
+- **Sección sin requisitos:** `reescribir_seccion` acepta `contenido` vacío si trae escenarios o
+  sugerencias, y los añade a lo que la sección diga al guardar. Antes lo rechazaba y el modelo
+  reintentaba pasando sus sugerencias a requisitos, ya sin marca (2 de 18 conversaciones).
+- **Texto de `contenido`:** medidas dos versiones (23 conversaciones cada una), con inventos sin
+  marcar en 7 las dos. Se queda la que nombra las propuestas confirmadas, también un escenario: con
+  la más corta se perdían las demás pendientes en 2 de 3; con esta, en ninguna. Esa versión se midió
+  antes de aceptar el `contenido` vacío, no con ello.
 - **`crear_spec` no lleva resumen:** era una vía de texto del modelo sin marcar.
 - **Opción pinchada:** la registra el plugin y el modelo volvía a llamar a `registrar_decision`. En
   ese turno la herramienta contesta lo ya registrado, sin comparar textos.

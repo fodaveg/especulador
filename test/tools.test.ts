@@ -169,6 +169,41 @@ test('reescribir_seccion guarda escenarios y sugerencias marcados detrás de los
   assert.equal(extractSection(await bodyOf(fake, spec.id), 'Producto'), saved);
 });
 
+test('reescribir_seccion sin contenido añade las propuestas y conserva lo que ya decía la sección', async () => {
+  const { fake, spec, turn } = await readSpec('# T\n\n## Producto\n\n- Se reserva pista.\n\n## Técnico\n');
+  const proposal = '- Propuesta sin confirmar: Avisar por correo';
+  const expected = { Técnico: proposal, Producto: `- Se reserva pista.\n\n${proposal}` };
+  for (const [seccion, text] of Object.entries(expected)) {
+    const outcome = await use('reescribir_seccion', rewriting(seccion, '', [], ['Avisar por correo']), turn);
+    assert.equal(outcome.status, 'read', seccion);
+    assert.equal(extractSection(await bodyOf(fake, spec.id), seccion), text);
+  }
+  const withoutKey = { seccion: 'Técnico', escenarios: [], sugerencias: ['Con copia'] };
+  assert.equal((await use('reescribir_seccion', withoutKey, turn)).status, 'read');
+  assert.match(await bodyOf(fake, spec.id), /Avisar por correo[^]*Avisar por correo[^]*Con copia/);
+});
+
+test('en un conflicto, reescribir_seccion sin contenido añade las propuestas al texto de ahora', async () => {
+  const { fake, spec, turn } = await readSpec('# T\n\n## Producto\n\n- Se reserva pista.\n');
+  fake.host.touchNote(spec.id, '# T\n\n## Producto\n\n- Se reserva sala.\n');
+  const { person } = await use('reescribir_seccion', rewriting('Producto', '', [], ['Avisar por correo']), turn);
+  assert.ok(person?.type === 'conflict');
+  const accepted = person.conflict.edit('# T\n\n## Producto\n\n- Se reserva aula.\n');
+  assert.equal(
+    extractSection(accepted!.body, 'Producto'),
+    '- Se reserva aula.\n\n- Propuesta sin confirmar: Avisar por correo'
+  );
+});
+
+test('reescribir_seccion sin contenido ni propuestas no escribe nada', async () => {
+  const { fake, spec, turn } = await readSpec('# T\n\n## Producto\n\n- Se reserva pista.\n');
+  const before = await bodyOf(fake, spec.id);
+  for (const input of [rewriting('Producto', ''), rewriting('Producto', ' ', [''], [' ']), rewriting('Nueva', '')]) {
+    assert.equal((await use('reescribir_seccion', input, turn)).status, 'unresolved', JSON.stringify(input));
+    assert.equal(await bodyOf(fake, spec.id), before);
+  }
+});
+
 test('exportar_spec deja la sección en la carpeta de la spec y rechaza otro alcance', async () => {
   const fake = makeFake();
   const spec = await seedSpec(fake, specTemplate('T'));
