@@ -1,5 +1,17 @@
 # Release de especulador
 
+## 0.2.1 — PENDIENTE
+
+- Lo que propone el chat y no has confirmado va marcado como «Propuesta sin confirmar:».
+- La sección Decisiones solo cambia al registrar una decisión: aceptar un cambio del chat no la
+  toca.
+- También se reconocen los títulos subrayados con guiones.
+- Las respuestas del chat se ven con sus negritas y sus listas.
+- El selector de spec se lee bien.
+- Enviar funciona en Chrome.
+- Límite conocido: el chat aún puede olvidar un dato o añadir algo sin marcar, así que conviene
+  repasar la spec.
+
 ## 0.2.0 — PUBLICADA (2 ene 2027)
 
 - Release firmada: https://github.com/fodaveg/especulador/releases/tag/0.2.0
