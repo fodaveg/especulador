@@ -53,6 +53,13 @@ export class ChatSession {
     this.#news.push({ text, noteId });
   }
 
+  /** Empieza de cero: sin historial, sin notas leídas y sin avisos pendientes. */
+  reset(): void {
+    this.#items.length = 0;
+    this.#noteIds = new Set();
+    this.#news = [];
+  }
+
   /** Corre un turno. Si falla, el historial queda como antes, y el modelo tendrá que volver a leer. */
   async *send(text: string, turn: Turn): AsyncGenerator<TurnEvent, void, undefined> {
     const noteIds = new Set([...this.#noteIds, ...this.#news.map(({ noteId }) => noteId)]);

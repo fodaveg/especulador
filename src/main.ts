@@ -20,9 +20,6 @@ import { askSpecsFolder } from './ui/folder-dialog';
 import { panelSize } from './ui/panel-size';
 import { SpecToolbar } from './ui/spec-toolbar';
 
-const WELCOME =
-  'Hola. Abre una spec en el editor (o crea una con +) y la entrevistamos aquí: la voy escribiendo en la nota mientras hablamos.';
-
 /** Hace `task` y enseña en un aviso de Hebra lo que devuelve, o por qué ha fallado. */
 function withNotice(api: HebraPluginApi, task: () => Promise<string | null>): void {
   void task()
@@ -44,7 +41,8 @@ function buildPanel(doc: Document, api: HebraPluginApi, desk: SpecDesk, chat: Ch
   const toolbar = new SpecToolbar(doc, {
     onSelect: (specId) => desk.open(specId),
     onCreate: () => createSpec(api, desk, refresh),
-    onExport: () => exportSpec(api, desk)
+    onExport: () => exportSpec(api, desk),
+    onRestart: () => conversation.restart()
   });
   const view = new ChatView(doc, (text) => void conversation.send(text));
   const conversation = new Conversation({
@@ -54,7 +52,7 @@ function buildPanel(doc: Document, api: HebraPluginApi, desk: SpecDesk, chat: Ch
     screen: view,
     onSpecCreated: () => withNotice(api, () => refresh().then(() => null))
   });
-  view.say('assistant', WELCOME);
+  conversation.greet();
   return { root: element(doc, 'div', 'esp-surface esp-root', toolbar.root, view.root), refresh, shown: () => view.fitInput() };
 }
 

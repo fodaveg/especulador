@@ -70,5 +70,11 @@ export function forgetReads(session: SpecSession): void {
   session.unsent.clear();
 }
 
+/** La conversación se borra: nada leído ni por decidir. Para escribir habrá que volver a leer. */
+export function forgetConversation(session: SpecSession): void {
+  forgetReads(session);
+  session.conflicts.clear();
+}
+
 export const sameRevision = (a: PluginNoteRevision, b: PluginNoteRevision): boolean =>
   a.localSeq === b.localSeq && a.bodySha256 === b.bodySha256;

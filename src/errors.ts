@@ -26,12 +26,12 @@ const AI_ERRORS: Readonly<Record<PluginAiErrorCode, AiErrorText>> = {
   quota_exceeded: { text: 'Has agotado el cupo de IA de hoy.', wait: (time) => `Se renueva en ${time}.` },
   ai_disabled_for_org: { text: 'La IA está apagada en tu organización, o tu cuenta no está en ninguna.' },
   note_excluded: {
-    text: 'No se ha enviado nada. Hebra recuerda las notas que Especulador ha leído desde que arrancó, y alguna está en una carpeta excluida de la IA (o ya no se puede comprobar). Sácala de esa carpeta, o desactiva y vuelve a activar Especulador para que la olvide: la conversación empezará de cero.'
+    text: 'No se ha enviado nada: una nota leída en esta conversación está ahora en una carpeta excluida de la IA o en la papelera. Sácala de ahí en Hebra, o pulsa «Conversación nueva» y sigue con otras notas.'
   },
   task_not_allowed: { text: 'Esta versión de Hebra no sirve la entrevista de specs. Actualiza Hebra.' },
   plugin_not_allowed: { text: 'Hebra no permite a este plugin usar su IA.' },
   invalid_request: {
-    text: 'Hebra ha rechazado la petición, quizá porque la conversación es ya demasiado larga. Desactiva y vuelve a activar Especulador para empezar otra.'
+    text: 'Hebra ha rechazado la petición, quizá porque la conversación es ya demasiado larga. Pulsa «Conversación nueva» para empezar otra.'
   },
   unavailable: { text: 'La IA de Hebra no está disponible ahora.', wait: (time) => `Prueba dentro de ${time}.` },
   aborted: { text: 'Se ha cancelado la petición.' }

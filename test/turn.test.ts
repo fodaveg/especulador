@@ -189,6 +189,22 @@ test('una nota enlazada que no se puede leer se dice y no entra en noteIds', asy
   assert.equal(plugin.chat.messages('assistant').at(-1), 'Sigo sin ella.');
 });
 
+test('una nota leída que pasa a estar excluida se deja atrás con una conversación nueva', async (t) => {
+  const { fake, spec, plugin } = await open(t, { turns: [READ, { text: 'Leída.' }, { error: 'note_excluded' }, { text: 'Hola.' }] });
+  await plugin.say('lee');
+  await plugin.say('sigue');
+  assert.match(plugin.chat.messages('error')[0], /pulsa «Conversación nueva»/);
+
+  plugin.chat.click('Conversación nueva');
+  assert.deepEqual(plugin.chat.messages('user'), []);
+  assert.deepEqual(plugin.chat.messages('error'), []);
+  await plugin.say('empezamos');
+
+  const last = fake.ai.requests.at(-1)!;
+  assert.equal(last.items.length, 1);
+  assert.deepEqual(idsOf(last), [spec.id], 'solo la spec activa, que va en las instrucciones');
+});
+
 test('cancelar una petición la corta también en Hebra', async () => {
   const fake = makeFake({ ai: { turns: [{ text: 'Empiezo', hang: true }] } });
   const controller = new AbortController();

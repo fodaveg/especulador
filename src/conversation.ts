@@ -8,10 +8,13 @@ import { saveOutcome } from './agent/tools/save-outcome';
 import type { Turn } from './agent/tools/tool';
 import { errorText } from './errors';
 import { diffText } from './specs/diff';
-import type { SpecConflict } from './specs/session';
+import { forgetConversation, type SpecConflict } from './specs/session';
 import { acceptConflict, appendDecision, discardConflict, unreadableText } from './specs/store';
 import type { SpecDesk } from './spec-desk';
 import type { ChatScreen, MessageAction } from './ui/chat-view';
+
+const WELCOME =
+  'Hola. Abre una spec en el editor (o crea una con +) y la entrevistamos aquí: la voy escribiendo en la nota mientras hablamos.';
 
 export interface ConversationDeps {
   readonly api: HebraPluginApi;
@@ -50,6 +53,19 @@ export class Conversation {
       }),
     conflict: ({ conflict }) => this.#askAbout(conflict)
   };
+
+  greet(): void {
+    this.deps.screen.say('assistant', WELCOME);
+  }
+
+  /** Borra la conversación y empieza otra. Con un turno en marcha no hace nada. */
+  restart(): void {
+    if (this.#busy) return;
+    this.deps.chat.reset();
+    forgetConversation(this.deps.desk.session);
+    this.deps.screen.clear();
+    this.greet();
+  }
 
   send(text: string): Promise<void> {
     const turn = this.deps.desk.startTurn(this.deps.desk.session.activeId);

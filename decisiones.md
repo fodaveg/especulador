@@ -255,7 +255,9 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
 - **Tarea y prompt:** `spec-interview` de Soplo. El plugin solo añade sus hechos: quién es, sus
   herramientas, la spec activa, las opciones pinchables y la exportación manual.
 - **`noteIds`:** las notas cuyo contenido está en la conversación, también las de turnos
-  anteriores. Hebra añade por su cuenta las que el plugin ha recibido desde que arrancó.
+  anteriores. Hebra solo comprueba las declaradas.
+- **Conversación nueva:** un botón de la barra borra el historial, lo leído y los conflictos sin
+  resolver. Es la salida cuando una nota ya leída pasa a estar excluida (`note_excluded`).
 - **Datos antiguos:** modelo, tope y gasto se borran al arrancar. La clave queda en el llavero del
   dispositivo: borrarla exigiría seguir pidiendo `secrets`.
 

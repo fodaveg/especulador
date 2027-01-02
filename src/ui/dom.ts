@@ -5,6 +5,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export const ICONS = {
   plus: ['M5 12h14', 'M12 5v14'],
   arrowDownToLine: ['M12 17V3', 'm6 11 6 6 6-6', 'M19 21H5'],
+  messageSquarePlus: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z', 'M12 7v6', 'M9 10h6'],
   check: ['M20 6 9 17l-5-5'],
   triangleAlert: [
     'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z',

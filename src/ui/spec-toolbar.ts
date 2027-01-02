@@ -10,6 +10,7 @@ export interface ToolbarHandlers {
   onSelect(specId: string): void;
   onCreate(): void;
   onExport(): void;
+  onRestart(): void;
 }
 
 function iconButton(doc: Document, label: string, name: IconName, onClick: () => void): HTMLButtonElement {
@@ -35,7 +36,8 @@ export class SpecToolbar {
       'esp-toolbar',
       this.#select,
       iconButton(doc, 'Nueva spec', 'plus', handlers.onCreate),
-      iconButton(doc, 'Exportar la spec activa a Markdown', 'arrowDownToLine', handlers.onExport)
+      iconButton(doc, 'Exportar la spec activa a Markdown', 'arrowDownToLine', handlers.onExport),
+      iconButton(doc, 'Conversación nueva', 'messageSquarePlus', handlers.onRestart)
     );
   }
 

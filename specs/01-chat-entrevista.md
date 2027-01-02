@@ -74,6 +74,12 @@ está agotado o que una nota de la conversación está en una carpeta excluida, 
 escribe, entonces el chat dice cuál de esas causas es y, con el cupo, cuándo se renueva si
 Hebra lo sabe.
 
+#### Scenario: conversación nueva
+
+Dado una conversación empezada y ningún turno en marcha, cuando la persona pulsa «Conversación
+nueva», entonces se borran los mensajes, lo leído y los cambios pendientes de decidir, y la
+siguiente petición no lleva nada de lo anterior. Las notas no cambian.
+
 #### Scenario: fallo de red
 
 Dado un fallo de red a mitad de entrevista, cuando ocurre, entonces se muestra el error con

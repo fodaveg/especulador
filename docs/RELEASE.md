@@ -5,6 +5,7 @@
 - La IA la da Hebra (`api.ai`, API 2.7.0) con la cuenta de la persona: fuera la clave de Mistral,
   el modelo, el tope de gasto y los ajustes del plugin.
 - Permisos: se quitan `secrets`, `http` y el host; se pide `ai`.
+- La barra tiene «Conversación nueva», que deja atrás el historial.
 - Las notas protegidas, excluidas de la IA o en la papelera se dicen por su nombre y no llegan a
   la IA.
 - La clave guardada por versiones anteriores se queda en el llavero: borrarla exigiría seguir

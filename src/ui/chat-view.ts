@@ -19,6 +19,8 @@ export interface ChatScreen {
   ask(card: ChoiceCard): void;
   /** Un texto largo para copiar a mano, con su botón. */
   offerText(label: string, text: string, copy: () => void): void;
+  /** Quita todos los mensajes. */
+  clear(): void;
   /** Con un texto, nadie más puede hablar hasta que se pase `null`. */
   setBusy(label: string | null): void;
 }
@@ -131,6 +133,10 @@ export class ChatView implements ChatScreen {
     this.#append(
       element(doc, 'div', 'esp-msg esp-msg-assistant esp-msg-card', label, field, button(doc, 'esp-button', copy, 'Copiar'))
     );
+  }
+
+  clear(): void {
+    this.#messages.replaceChildren();
   }
 
   setBusy(label: string | null): void {
