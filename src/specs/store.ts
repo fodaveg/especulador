@@ -35,7 +35,7 @@ export const titleOrUntitled = (title: string): string => title || '(sin título
 /** Por qué no se puede usar una nota y qué puede hacer la persona. */
 export function unreadableText(failure: Unreadable): string {
   if (failure.kind === 'missing') return 'La nota ya no existe.';
-  return `«${titleOrUntitled(failure.title)}» no se puede leer ni cambiar: está protegida, en la papelera o en una carpeta excluida de la IA. Sácala de ahí en Hebra, o sigue con otra nota.`;
+  return `«${titleOrUntitled(failure.title)}» no se puede leer ni cambiar: está protegida, en la papelera o en una carpeta excluida de la IA. Si está en la papelera o en una carpeta excluida, sácala de ahí en Hebra; si está protegida, sigue con otra nota.`;
 }
 
 export type ReadResult = { kind: 'ok'; note: ReadableNote } | Unreadable;

@@ -6,12 +6,14 @@
 import { isTruncatingEnd, runChat, type ChatEnd } from '@fodaveg/soplo/chat';
 import type { ModelItem, StreamingChatModel } from '@fodaveg/soplo/core';
 import { SPEC_INTERVIEW_MAX_ROUNDS } from '@fodaveg/soplo/tasks';
-import { deliverReads, forgetReads, type SpecSession } from '../specs/session';
+import { deliverReads, forgetReads, forgetSeen, type SpecSession } from '../specs/session';
 import { readNote } from '../specs/store';
+import { namingExcluded } from './excluded';
+import { closedReply, History, seenText } from './history';
 import { CHOSEN_BY_HOST } from './motor';
 import { systemPrompt } from './prompt';
 import { conversationTools } from './tools';
-import type { PersonEvent, Turn } from './tools/tool';
+import type { PersonEvent, Turn, Write } from './tools/tool';
 
 /** Un suceso del turno: lo que dice el modelo o lo que cuenta una herramienta. */
 export type TurnEvent = { type: 'text'; text: string } | PersonEvent;
@@ -25,12 +27,16 @@ const TRUNCATED: TurnEvent = {
 };
 const NO_ANSWER: TurnEvent = { type: 'problem', text: 'La IA ha terminado sin contestar nada. Prueba a decirlo de otra forma.' };
 
-/** `model`; cada petición lleva dentro todo lo leído, así que al salir el modelo ya lo ha visto. */
-const deliveringReads = (model: StreamingChatModel, session: SpecSession): StreamingChatModel => ({
+/**
+ * `model` con cada petición recortada a lo que cabe. Lo que va en ella es lo que el modelo tiene
+ * delante: si algo se ha caído tiene que volver a leer, y lo leído ahora cuenta como visto.
+ */
+const fittingHistory = (model: StreamingChatModel, history: History, session: SpecSession): StreamingChatModel => ({
   provider: model.provider,
   stream(request, options) {
+    const items = history.fit(request, () => forgetSeen(session));
     deliverReads(session);
-    return model.stream(request, options);
+    return model.stream({ ...request, items }, options);
   }
 });
 
@@ -40,11 +46,18 @@ interface News {
   readonly noteId: string;
 }
 
+/** Lo que un turno va dejando mientras corre. */
+interface TurnRecord {
+  /** Las notas cuyo contenido entra en la conversación. */
+  readonly noteIds: Set<string>;
+  readonly writes: Write[];
+  /** Lo que ha visto la persona que no sea texto del modelo. */
+  readonly seen: string[];
+}
+
 export class ChatSession {
-  readonly #items: ModelItem[] = [];
-  /** Las notas cuyo contenido está en el historial. */
-  #noteIds: ReadonlySet<string> = new Set();
-  /** Lo que ha decidido la persona fuera del chat y el modelo tiene que saber en el próximo turno. */
+  readonly #history = new History();
+  /** Lo que el modelo tiene que saber en el próximo turno y no está en el historial. */
   #news: News[] = [];
 
   constructor(private readonly createMotor: MotorFactory) {}
@@ -55,28 +68,33 @@ export class ChatSession {
 
   /** Empieza de cero: sin historial, sin notas leídas y sin avisos pendientes. */
   reset(): void {
-    this.#items.length = 0;
-    this.#noteIds = new Set();
+    this.#history.clear();
     this.#news = [];
   }
 
-  /** Corre un turno. Si falla, el historial queda como antes, y el modelo tendrá que volver a leer. */
+  /**
+   * Corre un turno. Si falla, no queda en el historial: el modelo tendrá que volver a leer y en el
+   * próximo turno sabrá lo que sí se escribió.
+   */
   async *send(text: string, turn: Turn): AsyncGenerator<TurnEvent, void, undefined> {
-    const noteIds = new Set([...this.#noteIds, ...this.#news.map(({ noteId }) => noteId)]);
-    const model = deliveringReads(this.createMotor(() => [...noteIds]), turn.session);
+    const record: TurnRecord = { noteIds: new Set(this.#news.map(({ noteId }) => noteId)), writes: [], seen: [] };
+    const noteIds = (): string[] => [...new Set([...this.#history.noteIds, ...record.noteIds])];
+    const model = fittingHistory(this.createMotor(noteIds), this.#history, turn.session);
     const message: ModelItem = {
       type: 'message',
       role: 'user',
       content: [...this.#news.map((news) => `[Aviso de Especulador: ${news.text}]`), text].join('\n\n')
     };
     try {
-      const end = yield* this.#converse(model, turn, [...this.#items, message], noteIds);
-      this.#items.push(message, ...end.items);
-      this.#noteIds = noteIds;
+      const end = yield* this.#converse(model, turn, [...this.#history.items, message], record);
+      this.#history.add([message, ...closedReply(end, record.seen)], record.noteIds);
       this.#news = [];
     } catch (error) {
       forgetReads(turn.session);
-      throw error;
+      for (const write of record.writes) {
+        this.tellModel(`un turno falló, pero esto ya quedó hecho y guardado: ${write.text}`, write.noteId);
+      }
+      throw await namingExcluded(error, turn.api, noteIds());
     }
   }
 
@@ -84,7 +102,7 @@ export class ChatSession {
     model: StreamingChatModel,
     turn: Turn,
     items: ModelItem[],
-    noteIds: Set<string>
+    record: TurnRecord
   ): AsyncGenerator<TurnEvent, ChatEnd, undefined> {
     const waiting: TurnEvent[] = [];
     let text = '';
@@ -100,10 +118,16 @@ export class ChatSession {
     }
 
     const tools = conversationTools(turn, {
-      tell: (event) => waiting.push(event),
-      include: (noteId) => noteIds.add(noteId)
+      tell: (event) => {
+        waiting.push(event);
+        record.seen.push(seenText(event));
+      },
+      include: (noteId) => record.noteIds.add(noteId),
+      wrote: (write) => record.writes.push(write)
     });
-    const request = { ...CHOSEN_BY_HOST, systemPrompt: await this.#systemPrompt(turn, noteIds), items };
+    const instructions = await this.#instructions(turn);
+    if (instructions.noteId) record.noteIds.add(instructions.noteId);
+    const request = { ...CHOSEN_BY_HOST, systemPrompt: instructions.systemPrompt, items };
     for await (const event of runChat({ model, tools }, request, { maxRounds: SPEC_INTERVIEW_MAX_ROUNDS })) {
       if (event.type === 'text_delta') text += event.delta;
       else if (event.type === 'chat_end') end = event;
@@ -120,10 +144,9 @@ export class ChatSession {
     return end;
   }
 
-  /** Las instrucciones del turno. El título de la spec activa viaja en ellas, así que su nota cuenta. */
-  async #systemPrompt(turn: Turn, noteIds: Set<string>): Promise<string> {
+  /** Las instrucciones del turno y, si nombran la spec activa, su nota: el título viaja en ellas. */
+  async #instructions(turn: Turn): Promise<{ systemPrompt: string; noteId?: string }> {
     const spec = turn.specId ? await readNote(turn.api, turn.specId) : null;
-    if (spec?.kind === 'ok') noteIds.add(spec.note.id);
-    return systemPrompt(spec);
+    return { systemPrompt: systemPrompt(spec), ...(spec?.kind === 'ok' ? { noteId: spec.note.id } : {}) };
   }
 }

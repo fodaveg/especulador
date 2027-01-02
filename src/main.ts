@@ -50,6 +50,7 @@ function buildPanel(doc: Document, api: HebraPluginApi, desk: SpecDesk, chat: Ch
     desk,
     chat,
     screen: view,
+    onBusyChange: (busy) => toolbar.setBusy(busy),
     onSpecCreated: () => withNotice(api, () => refresh().then(() => null))
   });
   conversation.greet();

@@ -23,6 +23,7 @@ function iconButton(doc: Document, label: string, name: IconName, onClick: () =>
 export class SpecToolbar {
   readonly root: HTMLElement;
   readonly #select: HTMLSelectElement;
+  readonly #restart: HTMLButtonElement;
 
   constructor(doc: Document, handlers: ToolbarHandlers) {
     this.#select = element(doc, 'select', 'esp-select');
@@ -30,6 +31,7 @@ export class SpecToolbar {
     listen(this.#select, 'change', () => {
       if (this.#select.value) handlers.onSelect(this.#select.value);
     });
+    this.#restart = iconButton(doc, 'Conversación nueva', 'messageSquarePlus', handlers.onRestart);
     this.root = element(
       doc,
       'div',
@@ -37,8 +39,13 @@ export class SpecToolbar {
       this.#select,
       iconButton(doc, 'Nueva spec', 'plus', handlers.onCreate),
       iconButton(doc, 'Exportar la spec activa a Markdown', 'arrowDownToLine', handlers.onExport),
-      iconButton(doc, 'Conversación nueva', 'messageSquarePlus', handlers.onRestart)
+      this.#restart
     );
+  }
+
+  /** Con un turno en marcha no se puede empezar otra conversación. */
+  setBusy(busy: boolean): void {
+    this.#restart.disabled = busy;
   }
 
   /** Enseña `specs` con `activeId` elegida. Sin ninguna activa no elige por la persona. */

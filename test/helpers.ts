@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createFakePluginApiV2, type FakePluginApiV2, type FakePluginApiV2Options } from 'hebra-plugin-api/v2/testing';
-import type { HebraPluginApi, PluginCapability, PluginDeviceStorage, PluginNote } from 'hebra-plugin-api/v2';
+import type { HebraPluginApi, PluginAiItem, PluginCapability, PluginDeviceStorage, PluginNote } from 'hebra-plugin-api/v2';
 import type { Turn } from '../src/agent/tools/tool';
 import { SPECS_FOLDER_NAME } from '../src/specs/folder';
 import { createSpecSession } from '../src/specs/session';
@@ -40,6 +40,40 @@ export function makeFake(options: FakePluginApiV2Options = {}): FakePluginApiV2 
     extensions: { device: () => deviceStorage(new Map()) },
     ...options
   });
+}
+
+interface Message {
+  readonly role: string;
+  readonly content?: string;
+  readonly tool_calls?: readonly { readonly id: string }[];
+  readonly callId?: string;
+}
+
+function messageOf(item: PluginAiItem): Message {
+  if (item.type === 'raw') return item.value as Message;
+  if (item.type === 'message') return item;
+  if (item.type === 'function_call') return { role: 'assistant', tool_calls: [{ id: item.callId }] };
+  return { role: 'tool', callId: item.callId };
+}
+
+/** Por qué Mistral o el servidor rechazarían esta conversación; vacío si la aceptan. */
+export function orderProblems(items: readonly PluginAiItem[]): string[] {
+  const problems: string[] = [];
+  const pending = new Set<string>();
+  let previous = '';
+  for (const { role, content, tool_calls: calls = [], callId } of items.map(messageOf)) {
+    if (role === 'tool') {
+      if (!pending.delete(callId!)) problems.push(`resultado sin llamada: ${callId}`);
+    } else {
+      if (pending.size > 0) problems.push(`llamada sin resultado antes de ${role}`);
+      if (role === 'user' && previous === 'tool') problems.push('user detrás de tool');
+      if (role === 'assistant' && !content && calls.length === 0) problems.push('assistant vacío');
+    }
+    for (const { id } of calls) pending.add(id);
+    previous = role;
+  }
+  if (pending.size > 0) problems.push('llamada sin resultado al final');
+  return problems;
 }
 
 /** Una carpeta de proyecto con su `especificaciones` dentro; devuelve los dos ids. */

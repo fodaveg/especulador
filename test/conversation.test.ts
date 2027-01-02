@@ -21,7 +21,7 @@ test('con un turno en marcha, otro mensaje no empieza aunque llegue', async () =
     }
   } as unknown as ChatSession;
   const screen: ChatScreen = { say() {}, ask() {}, offerText() {}, clear() {}, setBusy() {} };
-  const conversation = new Conversation({ api, desk, chat, screen, onSpecCreated() {} });
+  const conversation = new Conversation({ api, desk, chat, screen, onSpecCreated() {}, onBusyChange() {} });
 
   const first = conversation.send('uno');
   await conversation.send('dos');

@@ -33,6 +33,7 @@ export const createSpecTool: SpecTool = {
       status: 'read',
       output: `Spec creada: «${note.title}». Es la spec activa.`,
       noteId: note.id,
+      written: { noteId: note.id, text: `Spec «${note.title}» creada.` },
       person: { type: 'created', noteId: note.id, title: note.title }
     };
   }
@@ -58,7 +59,7 @@ export const rewriteSection: SpecTool = {
     if (!seccion || !contenido) return unresolved('Faltan la sección o el contenido.');
     if (!specId) return NO_ACTIVE_SPEC;
     const result = await writeAsAgent(api, session, specId, (body) => replaceSection(body, seccion, contenido));
-    return saveOutcome(result, ({ found }) =>
+    return saveOutcome(result, specId, ({ found }) =>
       found ? `Sección «${seccion}» actualizada.` : `Sección «${seccion}» añadida al final de la spec.`
     );
   }
@@ -84,7 +85,7 @@ export const recordDecision: SpecTool = {
     if (!pregunta || !respuesta) return unresolved('Faltan la pregunta o la respuesta.');
     if (!specId) return NO_ACTIVE_SPEC;
     const result = await appendDecision(api, session, specId, pregunta, respuesta);
-    return saveOutcome(result, () => 'Decisión registrada en la sección Decisiones.');
+    return saveOutcome(result, specId, () => `Decisión registrada en la sección Decisiones: «${pregunta}».`);
   }
 };
 
@@ -114,6 +115,6 @@ export const insertMermaid: SpecTool = {
     const seccion = textOf(input, 'seccion') ?? 'Técnico';
     const upsert = input['reemplaza'] === true ? replaceMermaidBlock : appendMermaidBlock;
     const result = await writeAsAgent(api, session, specId, (body) => upsert(body, seccion, codigo));
-    return saveOutcome(result, () => `Diagrama guardado en la sección «${seccion}».`);
+    return saveOutcome(result, specId, () => `Diagrama guardado en la sección «${seccion}».`);
   }
 };

@@ -36,7 +36,14 @@ export interface Turn {
   resolveFolder(): Promise<string | null>;
 }
 
+/** Algo que una herramienta ha dejado guardado, y la nota a la que toca. */
+export interface Write {
+  readonly noteId: string;
+  readonly text: string;
+}
+
 export interface SpecToolOutcome extends ChatToolOutcome {
+  readonly written?: Write;
   readonly person?: PersonEvent;
   /** La nota cuyo contenido entra en la conversación con este resultado. */
   readonly noteId?: string;
@@ -61,6 +68,12 @@ export const done = (output: string): SpecToolOutcome => ({
   status: 'read',
   output,
   person: { type: 'done', text: output }
+});
+
+/** Hecho y guardado en la nota `noteId` o junto a ella. */
+export const saved = (noteId: string, text: string): SpecToolOutcome => ({
+  ...done(text),
+  written: { noteId, text }
 });
 
 /** La persona sabe qué nota es; al modelo no le llega ni su título, que Hebra puede estar excluyendo. */

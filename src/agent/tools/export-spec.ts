@@ -2,7 +2,7 @@
 import { EXPORT_SCOPES, exportToVaultFile, isExportScope } from '../../specs/export';
 import { readNote } from '../../specs/store';
 import { errorText } from '../../errors';
-import { done, NO_ACTIVE_SPEC, problem, unreadable, unresolved, type SpecTool } from './tool';
+import { NO_ACTIVE_SPEC, problem, saved, unreadable, unresolved, type SpecTool } from './tool';
 
 export const exportSpec: SpecTool = {
   def: {
@@ -24,7 +24,7 @@ export const exportSpec: SpecTool = {
     if (read.kind !== 'ok') return unreadable(read);
     try {
       const name = await exportToVaultFile(api, read.note, alcance);
-      return done(`Exportado «${name}» en la carpeta de la spec.`);
+      return saved(specId, `Exportado «${name}» en la carpeta de la spec.`);
     } catch (error) {
       return problem(`No se ha podido exportar: ${errorText(error)}`);
     }

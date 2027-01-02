@@ -64,6 +64,11 @@ export function requireReread(session: SpecSession, noteId: string): void {
   session.unsent.delete(noteId);
 }
 
+/** El modelo ya no tiene delante lo que había visto: tiene que volver a leer antes de escribir. */
+export function forgetSeen(session: SpecSession): void {
+  session.seen.clear();
+}
+
 /** El turno ha fallado y sus lecturas no quedan en el historial. */
 export function forgetReads(session: SpecSession): void {
   session.seen.clear();

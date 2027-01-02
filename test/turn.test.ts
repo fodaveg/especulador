@@ -4,11 +4,12 @@
  */
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { SPEC_INTERVIEW_MAX_ROUNDS } from '@fodaveg/soplo/tasks';
 import { PluginAiError, type HebraPluginApi, type PluginAiErrorCode, type PluginAiRequest } from 'hebra-plugin-api/v2';
 import type { FakeAiReply, FakeAiTurn, FakePluginApiV2 } from 'hebra-plugin-api/v2/testing';
 import { createMotor, CHOSEN_BY_HOST } from '../src/agent/motor';
 import { specTemplate } from '../src/specs/store';
-import { bodyOf, DECLARED, deviceStorage, makeFake, seedSpec, withLocked } from './helpers';
+import { bodyOf, DECLARED, deviceStorage, makeFake, orderProblems, seedSpec, withFiles, withLocked } from './helpers';
 import { startPlugin, until } from './plugin';
 
 const LINKED_ID = '0b6f0c1e-1f5a-4c1b-9d2e-3a4b5c6d7e8f';
@@ -19,6 +20,8 @@ const READ = using(call('leer_spec_activa'));
 const rewriteCall = (contenido: string) => call('reescribir_seccion', { seccion: 'Producto', contenido });
 const rewrite = (contenido: string): FakeAiReply => using(rewriteCall(contenido));
 const ASK = using(call('preguntar_con_opciones', { pregunta: '¿Cobro?', opciones: ['Tarjeta', 'Bizum'] }));
+
+const WITHOUT_RETRY = ['invalid_request', 'note_excluded', 'task_not_allowed', 'plugin_not_allowed'];
 
 /** Lo que pasa antes de que salga la petición número n (la primera es la 1). */
 type Pauses = Record<number, () => Promise<void>>;
@@ -49,10 +52,13 @@ async function open(t: TestContext, { turns = [], body = specTemplate('Pagos'), 
   const spec = await seedSpec(fake, body);
   fake.setActiveNote({ id: spec.id, title: 'Pagos', folderId: spec.folderId } as never);
   await fake.settle();
-  const plugin = await startPlugin(withLocked(pausing(fake.api, pauses), locked));
+  const { api, files } = withFiles(withLocked(pausing(fake.api, pauses), locked));
+  const plugin = await startPlugin(api);
   t.after(() => plugin.close());
+  // Ninguna petición de ningún test puede ser una que Mistral rechace.
+  t.after(() => assert.deepEqual(fake.ai.requests.flatMap(({ items }) => orderProblems(items)), []));
   await until('la spec abierta es la activa', () => plugin.chat.el.querySelector('select')!.value === spec.id);
-  return { fake, spec, plugin, locked };
+  return { fake, spec, plugin, locked, files };
 }
 
 type App = Awaited<ReturnType<typeof open>>;
@@ -141,9 +147,119 @@ test('cada error de la IA de Hebra se dice en castellano y deja reintentar', asy
   for (const [code, message] of Object.entries(AI_MESSAGES)) {
     fake.ai.enqueue({ error: code as PluginAiErrorCode });
     await plugin.say(code);
-    assert.match(plugin.chat.messages('error').at(-1)!.replace('Reintentar', ''), message);
+    const said = plugin.chat.messages('error').at(-1)!;
+    assert.match(said.replace('Reintentar', ''), message);
+    assert.equal(said.endsWith('Reintentar'), !WITHOUT_RETRY.includes(code), code);
   }
-  assert.equal(plugin.chat.buttons('Reintentar').length, Object.keys(AI_MESSAGES).length);
+});
+
+test('una nota que pasa a estar excluida se dice por su nombre', async (t) => {
+  const { fake, spec, plugin, locked } = await open(t, { turns: [READ, { text: 'Leída.' }, { error: 'note_excluded' }] });
+  await plugin.say('lee');
+  locked.add(spec.id);
+  await plugin.say('sigue');
+  assert.match(plugin.chat.messages('error')[0], /«Pagos» está ahora en una carpeta excluida/);
+  assert.equal(fake.ai.requests.length, 3);
+});
+
+/** Turnos que acaban en la salida de una herramienta, o sin decir nada. */
+const UNCLOSED: Record<string, FakeAiTurn[]> = {
+  'una pregunta con opciones': [ASK],
+  'las vueltas agotadas': Array.from({ length: SPEC_INTERVIEW_MAX_ROUNDS }, () => READ),
+  'un corte sin texto': [READ, { finish: 'max_output' }],
+  'una respuesta vacía': [{}],
+  'una respuesta vacía tras leer': [READ, {}]
+};
+
+for (const [name, turns] of Object.entries(UNCLOSED)) {
+  test(`tras ${name}, la persona puede seguir`, async (t) => {
+    const { fake, plugin } = await open(t, { turns: [...turns, { text: 'Sigo.' }] });
+    await plugin.say('uno');
+    await plugin.say('dos');
+    const items = fake.ai.requests.at(-1)!.items;
+    assert.equal(items.at(-1)!.type, 'message');
+    assert.deepEqual(orderProblems(items), []);
+    assert.equal(plugin.chat.messages('assistant').at(-1), 'Sigo.');
+  });
+}
+
+test('el cierre de una pregunta dice la pregunta y sus opciones', async (t) => {
+  const { fake, plugin } = await open(t, { turns: [ASK, { text: 'Vale.' }] });
+  await plugin.say('pregunta');
+  await plugin.say('ninguna de las dos');
+  const closing = fake.ai.requests[1].items.at(-2)!;
+  assert.deepEqual(closing, { type: 'message', role: 'assistant', content: 'He preguntado: ¿Cobro?\nOpciones: Tarjeta / Bizum' });
+});
+
+/** Cada herramienta que guarda algo, y con qué lo cuenta al turno siguiente. */
+const WRITES: Record<string, { turns: FakeAiTurn[]; told: RegExp }> = {
+  crear_spec: { turns: [using(call('crear_spec', { titulo: 'Avisos' }))], told: /Spec «Avisos» creada/ },
+  reescribir_seccion: { turns: [READ, rewrite('Con tarjeta')], told: /Sección «Producto» actualizada/ },
+  registrar_decision: {
+    turns: [READ, using(call('registrar_decision', { pregunta: '¿Cobro?', respuesta: 'Sí' }))],
+    told: /Decisión registrada en la sección Decisiones: «¿Cobro\?»/
+  },
+  insertar_mermaid: {
+    turns: [READ, using(call('insertar_mermaid', { codigo: 'flowchart TD\n  A --> B' }))],
+    told: /Diagrama guardado en la sección «Técnico»/
+  },
+  exportar_spec: { turns: [using(call('exportar_spec', { alcance: 'completa' }))], told: /Exportado «/ }
+};
+
+for (const [tool, { turns, told }] of Object.entries(WRITES)) {
+  test(`si el turno falla después de ${tool}, el siguiente sabe que ya está hecho`, async (t) => {
+    const { fake, plugin } = await open(t, { turns: [...turns, { error: 'offline' }, { text: 'Vale.' }] });
+    await plugin.say('hazlo');
+    await plugin.press('Reintentar');
+    const sent = fake.ai.requests.at(-1)!;
+    assert.equal(sent.items.length, 1);
+    const [message] = sent.items;
+    assert.ok(message.type === 'message');
+    assert.match(message.content, /\[Aviso de Especulador: un turno falló, pero esto ya quedó hecho/);
+    assert.match(message.content, told);
+    assert.ok(sent.noteIds.length > 0);
+  });
+}
+
+const LIMIT_BYTES = 256 * 1024;
+const LIMIT_MESSAGES = 256;
+
+const sizeOf = ({ systemPrompt, items, tools }: PluginAiRequest): number =>
+  Buffer.byteLength(JSON.stringify({ systemPrompt, items, tools }));
+
+const fitsTheServer = (request: PluginAiRequest): boolean =>
+  sizeOf(request) <= LIMIT_BYTES && request.items.length + 1 <= LIMIT_MESSAGES;
+
+test('una conversación larga se recorta a lo que admite el servidor, y obliga a volver a leer', async (t) => {
+  const long = { text: 'canción 🎵 '.repeat(5000) };
+  const { fake, spec, plugin } = await open(t, {
+    turns: [READ, { text: 'Leída.' }, long, long, long, long, rewrite('De memoria'), { text: 'La leo.' }]
+  });
+  for (const message of ['lee', 'uno', 'dos', 'tres', 'cuatro']) await plugin.say(message);
+  const before = await bodyOf(fake, spec.id);
+  await plugin.say('escribe');
+
+  assert.ok(fake.ai.requests.every(fitsTheServer), String(fake.ai.requests.map(sizeOf)));
+  assert.ok(!JSON.stringify(fake.ai.requests.at(-1)!.items).includes('"lee"'), 'el turno de la lectura se ha caído');
+  assert.equal(await bodyOf(fake, spec.id), before);
+  assert.deepEqual(plugin.chat.messages('error'), []);
+});
+
+test('una conversación de muchos mensajes no pasa del tope', async (t) => {
+  const { fake, plugin } = await open(t, { turns: Array.from({ length: 140 }, () => ({ text: 'Sí.' })) });
+  for (let turn = 0; turn < 140; turn++) await plugin.say(`${turn}`);
+  assert.ok(fake.ai.requests.every(fitsTheServer));
+});
+
+test('con un turno en marcha no se puede pedir una conversación nueva', async (t) => {
+  let answer: (() => void) | undefined;
+  const { plugin } = await open(t, { turns: [{ text: 'Ya.' }], pauses: { 1: () => new Promise((resolve) => (answer = resolve)) } });
+  plugin.type('hola');
+  await until('la petición está retenida', () => answer !== undefined);
+  assert.ok(plugin.chat.buttons('Conversación nueva')[0].disabled);
+  answer!();
+  await plugin.idle();
+  assert.ok(!plugin.chat.buttons('Conversación nueva')[0].disabled);
 });
 
 test('si Hebra sabe cuándo se renueva el cupo, se dice', async (t) => {

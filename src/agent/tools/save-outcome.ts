@@ -1,13 +1,17 @@
 /** Qué se dice al modelo y a la persona según cómo haya acabado una escritura. */
 import type { SaveResult } from '../../specs/store';
-import { done, unreadable, unresolved, type SpecToolOutcome } from './tool';
+import { saved, unreadable, unresolved, type SpecToolOutcome } from './tool';
 
 type Saved = Extract<SaveResult, { kind: 'saved' }>;
 type Outcomes = { [Kind in SaveResult['kind']]: (result: Extract<SaveResult, { kind: Kind }>) => SpecToolOutcome };
 
-export function saveOutcome(result: SaveResult, savedText: (saved: Saved) => string): SpecToolOutcome {
+export function saveOutcome(
+  result: SaveResult,
+  noteId: string,
+  savedText: (saved: Saved) => string
+): SpecToolOutcome {
   const outcomes: Outcomes = {
-    saved: (saved) => done(savedText(saved)),
+    saved: (result) => saved(noteId, savedText(result)),
     unseen: () =>
       unresolved('NO se ha escrito nada: todavía no has leído esta spec. Usa leer_spec_activa y vuelve a intentarlo.'),
     // `prepared` cierra el turno: la palabra es de la persona.

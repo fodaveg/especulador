@@ -6,7 +6,7 @@ import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import type { ChatSession, TurnEvent } from './agent/chat';
 import { saveOutcome } from './agent/tools/save-outcome';
 import type { Turn } from './agent/tools/tool';
-import { errorText } from './errors';
+import { canRetry, errorText } from './errors';
 import { diffText } from './specs/diff';
 import { forgetConversation, type SpecConflict } from './specs/session';
 import { acceptConflict, appendDecision, discardConflict, unreadableText } from './specs/store';
@@ -23,6 +23,8 @@ export interface ConversationDeps {
   readonly screen: ChatScreen;
   /** El chat ha creado una spec y ya es la activa. */
   onSpecCreated(): void;
+  /** Empieza o acaba algo que habla con el modelo. */
+  onBusyChange(busy: boolean): void;
 }
 
 type Painters = { [Type in TurnEvent['type']]: (event: Extract<TurnEvent, { type: Type }>, turn: Turn) => void };
@@ -88,7 +90,7 @@ export class Conversation {
   async #recordDecision(turn: Turn, specId: string, pregunta: string, respuesta: string): Promise<void> {
     try {
       const result = await appendDecision(turn.api, turn.session, specId, pregunta, respuesta);
-      const { person } = saveOutcome(result, () => 'Decisión registrada en la sección Decisiones.');
+      const { person } = saveOutcome(result, specId, () => 'Decisión registrada en la sección Decisiones.');
       if (person) this.#show(person, turn);
     } catch (error) {
       this.deps.screen.say('tool-warn', `No se ha podido registrar la decisión: ${errorText(error)}`);
@@ -103,7 +105,7 @@ export class Conversation {
         label: 'Reintentar',
         run: () => void this.#exclusively(turn.specId, () => this.#runTurn(text, turn))
       };
-      this.deps.screen.say('error', errorText(error), retry);
+      this.deps.screen.say('error', errorText(error), ...(canRetry(error) ? [retry] : []));
     }
   }
 
@@ -177,12 +179,14 @@ export class Conversation {
   async #exclusively(specId: string | null, task: () => Promise<void>): Promise<void> {
     if (this.#busy) return;
     this.#busy = true;
+    this.deps.onBusyChange(true);
     const title = this.deps.desk.titleOf(specId);
     this.deps.screen.setBusy(title ? `Escribiendo en «${title}»…` : 'Pensando…');
     try {
       await task();
     } finally {
       this.#busy = false;
+      this.deps.onBusyChange(false);
       this.deps.screen.setBusy(null);
     }
   }
