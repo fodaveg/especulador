@@ -11,13 +11,6 @@ import type { HebraPluginApi, PluginAiItem, PluginAiRequest } from 'hebra-plugin
 /** Lo que `runChat` exige en cada petición y aquí decide Hebra: no sale del plugin. */
 export const CHOSEN_BY_HOST = { model: 'hebra', maxOutputTokens: 0 } as const;
 
-export class HostWithoutAiError extends Error {
-  constructor() {
-    super('Esta versión de Hebra no ofrece su IA a los plugins. Actualiza Hebra y vuelve a intentarlo.');
-    this.name = 'HostWithoutAiError';
-  }
-}
-
 function aiRequest(request: CompletionRequest, noteIds: readonly string[]): PluginAiRequest {
   const { systemPrompt, items, tools, toolChoice } = request;
   return {
@@ -33,7 +26,6 @@ function aiRequest(request: CompletionRequest, noteIds: readonly string[]): Plug
 
 /** `noteIds` se consulta al enviar cada vuelta: una herramienta puede haber leído otra nota. */
 export function createMotor(api: HebraPluginApi, noteIds: () => readonly string[]): StreamingChatModel {
-  if (!api.has('ai')) throw new HostWithoutAiError();
   return {
     provider: 'hebra',
     stream: (request, options) => api.ai.stream(aiRequest(request, noteIds()), { signal: options?.signal })

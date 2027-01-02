@@ -89,7 +89,7 @@ export async function activate(api: HebraPluginApi): Promise<void> {
     run: () => exportSpec(api, desk)
   });
 
-  const { fit, height } = panelSize(api.apiVersion, screen);
+  const { fit, height } = panelSize(screen);
   api.ui.registerView({
     id: 'especulador-chat',
     title: 'Especulador',
@@ -106,9 +106,9 @@ export async function activate(api: HebraPluginApi): Promise<void> {
 
       const followOpenNote = (): void =>
         withNotice(api, async () => {
-          await desk.followOpenNote();
+          const warning = await desk.followOpenNote();
           await refresh();
-          return null;
+          return warning;
         });
       followOpenNote();
       const stopFollowing = api.workspace.onActiveNoteChange(followOpenNote);
