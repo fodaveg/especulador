@@ -10,7 +10,7 @@
  */
 import type { HebraPluginApi, PluginNote, PluginNoteListItem, PluginNoteRevision } from 'hebra-plugin-api/v2';
 import { frontmatter } from './frontmatter';
-import { appendBlock, editSection } from './sections';
+import { appendBlock, editSection, extractSection } from './sections';
 import {
   markWritten,
   requireReread,
@@ -129,7 +129,13 @@ export async function appendDecision(
 ): Promise<WriteResult> {
   const read = await readNote(api, id);
   if (read.kind !== 'ok') return read;
-  const line = `- ${new Date().toISOString().slice(0, 10)} — **${oneLine(pregunta)}**: ${oneLine(respuesta)}`;
+  const question = `— **${oneLine(pregunta)}**: `;
+  const entry = `${question}${oneLine(respuesta)}`;
+  // Un turno que se repite vuelve a registrar lo mismo: ni se duplica ni obliga a releer.
+  if (alreadyDecided(read.note.body, question, entry)) {
+    return { kind: 'saved', found: true, revision: read.note.revision };
+  }
+  const line = `- ${new Date().toISOString().slice(0, 10)} ${entry}`;
   const result = await saveOver(api, session, read.note, (body) =>
     editSection(body, DECISIONS_SECTION, (current) => appendBlock(current, line, '\n'))
   );
@@ -138,6 +144,13 @@ export async function appendDecision(
 }
 
 const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');
+
+/** Si lo último apuntado sobre la pregunta de `entry`, del día que sea, es esa misma respuesta. */
+function alreadyDecided(body: string, question: string, entry: string): boolean {
+  const lines = extractSection(body, DECISIONS_SECTION)?.split('\n') ?? [];
+  const latest = lines.filter((line) => line.includes(question)).at(-1);
+  return latest?.trimEnd().endsWith(entry) ?? false;
+}
 
 /** Guarda `edit` sobre `note` tal como se ha leído. */
 async function saveOver(

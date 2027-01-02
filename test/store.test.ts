@@ -109,3 +109,26 @@ test('listSpecs trae todas las specs, no solo la primera página', async () => {
   for (let index = 1; index <= 250; index++) await fake.api.vault.noteCreate({ folderId, body: `# ${index}` });
   assert.equal((await listSpecs(fake.api, folderId)).length, 251);
 });
+
+const decisionsOf = async (fake: Parameters<typeof bodyOf>[0], id: string): Promise<string[]> =>
+  extractSection(await bodyOf(fake, id), 'Decisiones')!.split('\n');
+
+test('registrar otra vez la misma decisión no la duplica ni obliga a releer', async () => {
+  const { fake, spec, session } = await seenSpec();
+  await appendDecision(fake.api, session, spec.id, '¿Color?', 'Azul');
+  const read = await readNote(fake.api, spec.id);
+  assert.ok(read.kind === 'ok');
+  modelReads(session, read.note);
+
+  assert.equal((await appendDecision(fake.api, session, spec.id, '¿Color?', 'Azul')).kind, 'saved');
+  assert.equal((await decisionsOf(fake, spec.id)).length, 1);
+  assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'saved');
+});
+
+test('volver a una respuesta anterior sí se apunta', async () => {
+  const { fake, spec, session } = await seenSpec();
+  for (const answer of ['Azul', 'Rojo', 'Azul']) {
+    await appendDecision(fake.api, session, spec.id, '¿Color?', answer);
+  }
+  assert.equal((await decisionsOf(fake, spec.id)).length, 3);
+});

@@ -20,7 +20,8 @@ respuesta libre y el chat la tiene en cuenta.
 ### Requirement: la decisión queda en la spec
 
 Cada decisión respondida se registra en la sección `Decisiones` de la spec: fecha, pregunta y
-opción elegida (o texto libre).
+opción elegida (o texto libre). Si la última respuesta apuntada a esa pregunta ya es esa, no se
+añade otra línea.
 
 #### Scenario: trazabilidad
 
