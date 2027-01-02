@@ -4,11 +4,7 @@ import assert from 'node:assert/strict';
 import { specTemplate } from '../src/specs/store';
 import { seedSpec } from './helpers';
 import { until } from './plugin';
-import { LINKED_ID, call, using, READ, open, switchSpec, idsOf } from './turn-app';
-
-const linking = { body: `${specTemplate('Pagos')}\nhebra://note/${LINKED_ID}\n`, notes: { [LINKED_ID]: '# Enlazada\n' } };
-
-const readBoth = [READ, using(call('leer_nota_enlazada', { id: LINKED_ID }))];
+import { LINKED_ID, READ, open, switchSpec, idsOf, linking, readBoth } from './turn-app';
 
 test('cada petición lleva las notas de esta conversación, también las de turnos anteriores', async (t) => {
   const app = await open(t, { ...linking, turns: [...readBoth, { text: 'Leídas.' }, { text: 'Sigo.' }] });

@@ -77,3 +77,8 @@ export const editByHand = (fake: FakePluginApiV2, id: string): string => {
   fake.host.touchNote(id, body);
   return body;
 };
+
+/** Una spec que enlaza una nota, y los dos turnos que las leen. */
+export const linking = { body: `${specTemplate('Pagos')}\nhebra://note/${LINKED_ID}\n`, notes: { [LINKED_ID]: '# Enlazada\n' } };
+
+export const readBoth = [READ, using(call('leer_nota_enlazada', { id: LINKED_ID }))];

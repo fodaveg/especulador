@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { type PluginAiRequest } from 'hebra-plugin-api/v2';
 import { bodyOf } from './helpers';
-import { LINKED_ID, READ, rewrite, open } from './turn-app';
+import { LINKED_ID, READ, rewrite, open, linking, readBoth } from './turn-app';
 
 const LIMIT_BYTES = 256 * 1024;
 

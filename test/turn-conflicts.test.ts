@@ -5,7 +5,7 @@ import type { FakeAiTurn } from 'hebra-plugin-api/v2/testing';
 import { specTemplate } from '../src/specs/store';
 import { bodyOf, seedSpec } from './helpers';
 import { until } from './plugin';
-import { call, using, READ, rewriteCall, rewrite, ASK, Pauses, open, switchSpec, editByHand } from './turn-app';
+import { call, using, READ, rewriteCall, rewrite, ASK, type Pauses, open, switchSpec, editByHand } from './turn-app';
 
 test('el modelo no escribe en una spec que no ha leído', async (t) => {
   const { fake, spec, plugin } = await open(t, { turns: [rewrite('A ciegas'), { text: 'La leo.' }] });

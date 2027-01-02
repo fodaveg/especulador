@@ -3,9 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SPEC_INTERVIEW_MAX_ROUNDS } from '@fodaveg/soplo/tasks';
 import { type HebraPluginApi } from 'hebra-plugin-api/v2';
-import { createMotor } from '../src/agent/motor';
+import { createMotor, CHOSEN_BY_HOST } from '../src/agent/motor';
 import { specTemplate } from '../src/specs/store';
-import { bodyOf, deviceStorage, makeFake, orderProblems, seedSpec } from './helpers';
+import { bodyOf, deviceStorage, makeFake, orderProblems, seedSpec, DECLARED } from './helpers';
 import { startPlugin, until } from './plugin';
 import { call, using, READ, rewrite, ASK, open, idsOf } from './turn-app';
 

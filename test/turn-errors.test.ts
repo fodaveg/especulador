@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PluginAiError, type PluginAiErrorCode } from 'hebra-plugin-api/v2';
-import { LINKED_ID, READ, open } from './turn-app';
+import { LINKED_ID, READ, open, linking, readBoth } from './turn-app';
 
 const WITHOUT_RETRY = ['invalid_request', 'task_not_allowed', 'plugin_not_allowed'];
 
