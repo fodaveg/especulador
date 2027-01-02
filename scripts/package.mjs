@@ -1,7 +1,6 @@
-import { build } from 'esbuild';
-import { hebraShared } from 'hebra-plugin-api/build';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { bundlePlugin } from './bundle.mjs';
 
 // Empaqueta lo que Hebra instala por URL desde la release de GitHub:
 // hebra.json + hebra-main.mjs + hebra-styles.css (assets sueltos, nunca un zip).
@@ -13,16 +12,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 const sha256 = async (file) =>
   'sha256:' + createHash('sha256').update(await readFile(file)).digest('hex');
 
-await build({
-  entryPoints: ['src/main.ts'],
-  bundle: true,
-  format: 'esm',
-  platform: 'browser',
-  target: 'es2022',
-  outfile: 'hebra-main.mjs',
-  plugins: [hebraShared()],
-  logLevel: 'info'
-});
+await bundlePlugin();
 
 const manifest = JSON.parse(await readFile('hebra.json', 'utf8'));
 manifest.files = {
