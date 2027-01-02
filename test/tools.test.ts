@@ -5,7 +5,7 @@ import type { SpecToolOutcome, Turn } from '../src/agent/tools/tool';
 import { deliverReads } from '../src/specs/session';
 import { extractSection } from '../src/specs/sections';
 import { specTemplate } from '../src/specs/store';
-import { bodyOf, makeFake, makeTurn, seedSpec, withFiles } from './helpers';
+import { bodyOf, makeFake, makeTurn, rewriting, seedSpec, withFiles } from './helpers';
 
 const LINKED_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_ID = '22222222-2222-4222-8222-222222222222';
@@ -16,11 +16,21 @@ function use(name: string, input: Record<string, unknown>, turn: Turn): Promise<
   return tool.run(input, turn);
 }
 
+/** Un turno sobre una spec con ese texto, que el modelo ya ha leído. */
+async function readSpec(body: string) {
+  const fake = makeFake();
+  const spec = await seedSpec(fake, body);
+  const turn = makeTurn(fake.api, spec.id);
+  await use('leer_spec_activa', {}, turn);
+  deliverReads(turn.session);
+  return { fake, spec, turn };
+}
+
 test('sin spec activa, las herramientas que la necesitan lo dicen', async () => {
   const turn = makeTurn(makeFake().api);
   const inputs: Record<string, Record<string, unknown>> = {
     leer_spec_activa: {},
-    reescribir_seccion: { seccion: 'Producto', contenido: 'X' },
+    reescribir_seccion: rewriting('Producto', 'X'),
     registrar_decision: { pregunta: '¿P?', respuesta: 'R' },
     insertar_mermaid: { codigo: 'graph TD' },
     exportar_spec: { alcance: 'completa' }
@@ -81,17 +91,13 @@ test('insertar_mermaid no guarda un diagrama que no se puede leer', async () => 
 });
 
 test('Decisiones no cambia ni con reescribir_seccion ni con insertar_mermaid, se llegue a ella como se llegue', async () => {
-  const fake = makeFake();
-  const spec = await seedSpec(fake, `${specTemplate('T')}\n### Antiguas\n\n- Se paga en el club\n`);
-  const turn = makeTurn(fake.api, spec.id);
-  await use('leer_spec_activa', {}, turn);
-  deliverReads(turn.session);
+  const { fake, spec, turn } = await readSpec(`${specTemplate('T')}\n### Antiguas\n\n- Se paga en el club\n`);
   const before = await bodyOf(fake, spec.id);
   const attempts: [string, Record<string, unknown>][] = [
-    ['reescribir_seccion', { seccion: ' DECISIONES ', contenido: '- Inventada' }],
-    ['reescribir_seccion', { seccion: 'Antiguas', contenido: '- Inventada' }],
-    ['reescribir_seccion', { seccion: 'T', contenido: 'Todo nuevo' }],
-    ['reescribir_seccion', { seccion: 'Producto', contenido: '## Decisiones\n\n- Inventada' }],
+    ['reescribir_seccion', rewriting(' DECISIONES ', '- Inventada')],
+    ['reescribir_seccion', rewriting('Antiguas', '- Inventada')],
+    ['reescribir_seccion', rewriting('T', 'Todo nuevo')],
+    ['reescribir_seccion', rewriting('Producto', '## Decisiones\n\n- Inventada')],
     ['insertar_mermaid', { seccion: 'decisiones', codigo: 'graph TD\n  A-->B' }]
   ];
   for (const [name, input] of attempts) {
@@ -100,19 +106,56 @@ test('Decisiones no cambia ni con reescribir_seccion ni con insertar_mermaid, se
     assert.match(outcome.output, /solo cambia con registrar_decision/);
     assert.equal(await bodyOf(fake, spec.id), before);
   }
-  assert.equal((await use('reescribir_seccion', { seccion: 'Producto', contenido: 'Nuevo' }, turn)).status, 'read');
+  assert.equal((await use('reescribir_seccion', rewriting('Producto', 'Nuevo'), turn)).status, 'read');
   assert.equal((await use('registrar_decision', { pregunta: '¿P?', respuesta: 'R' }, turn)).status, 'read');
   assert.match(await bodyOf(fake, spec.id), /## Producto\n\nNuevo[^]*\*\*¿P\?\*\*: R/);
 });
 
-test('lo que pone el modelo se guarda detrás de los requisitos, con una sola marca y sin repetirse', async () => {
+test('con dos secciones Decisiones en la nota, ninguna cambia al reescribir', async () => {
+  const body = '# T\n\n## Producto\n\n### Decisiones\n\n- Una\n\n## Decisiones\n\n### Antiguas\n\n- Se paga en el club\n';
+  const { fake, spec, turn } = await readSpec(body);
+  const outcome = await use('reescribir_seccion', rewriting('Antiguas', '- Inventada'), turn);
+  assert.equal(outcome.status, 'unresolved');
+  assert.equal(await bodyOf(fake, spec.id), body);
+});
+
+test('se puede reescribir con escenarios una sección que acaba en un subapartado Decisiones', async () => {
+  const kept = '### Decisiones\n\n- Se paga en el club';
+  const { fake, spec, turn } = await readSpec(`# T\n\n## Técnico\n\nx\n\n${kept}\n`);
+  const outcome = await use('reescribir_seccion', rewriting('Técnico', `x\n\n${kept}`, ['Dado A, cuando B, entonces C']), turn);
+  assert.equal(outcome.status, 'read');
+  assert.equal(
+    extractSection(await bodyOf(fake, spec.id), 'Técnico'),
+    `x\n\n- Propuesta sin confirmar: Dado A, cuando B, entonces C\n\n${kept}`
+  );
+});
+
+test('sin una lista de textos en escenarios y en sugerencias no se escribe, y se dice', async () => {
+  const { fake, spec, turn } = await readSpec(specTemplate('T'));
+  const before = await bodyOf(fake, spec.id);
+  for (const input of [
+    rewriting('Producto', 'R', 'Dado A'),
+    rewriting('Producto', 'R', [], ['Avisar', 7]),
+    { seccion: 'Producto', contenido: 'R' }
+  ]) {
+    const outcome = await use('reescribir_seccion', input, turn);
+    assert.equal(outcome.status, 'unresolved', JSON.stringify(input));
+    assert.match(outcome.output, /listas de textos/);
+    assert.equal(await bodyOf(fake, spec.id), before);
+  }
+});
+
+test('crear_spec no escribe en la nota más texto del modelo que el título', async () => {
   const fake = makeFake();
-  const spec = await seedSpec(fake, specTemplate('T'));
-  const turn = makeTurn(fake.api, spec.id);
-  await use('leer_spec_activa', {}, turn);
-  deliverReads(turn.session);
-  const escenarios = ['Dado un socio,\ncuando reserva, entonces queda apuntada'];
-  const sugerencias = ['Propuesta: Avisar por correo', ' ', 7];
+  const { folderId } = await seedSpec(fake, '# Otra');
+  const outcome = await use('crear_spec', { titulo: 'T', resumen: 'Con códigos QR' }, makeTurn(fake.api, null, folderId));
+  assert.equal(await bodyOf(fake, outcome.noteId!), specTemplate('T'));
+});
+
+test('reescribir_seccion guarda escenarios y sugerencias marcados detrás de los requisitos, sin repetirlos', async () => {
+  const { fake, spec, turn } = await readSpec(specTemplate('T'));
+  const escenarios = ['Dado un socio, cuando reserva, entonces queda apuntada'];
+  const sugerencias = ['Avisar por correo'];
   const saved = [
     'Se reserva pista.',
     '',
@@ -120,9 +163,9 @@ test('lo que pone el modelo se guarda detrás de los requisitos, con una sola ma
     '- Propuesta sin confirmar: Avisar por correo'
   ].join('\n');
 
-  await use('reescribir_seccion', { seccion: 'Producto', contenido: 'Se reserva pista.', escenarios, sugerencias }, turn);
+  await use('reescribir_seccion', rewriting('Producto', 'Se reserva pista.', escenarios, sugerencias), turn);
   assert.equal(extractSection(await bodyOf(fake, spec.id), 'Producto'), saved);
-  await use('reescribir_seccion', { seccion: 'Producto', contenido: saved, escenarios, sugerencias }, turn);
+  await use('reescribir_seccion', rewriting('Producto', saved, escenarios, sugerencias), turn);
   assert.equal(extractSection(await bodyOf(fake, spec.id), 'Producto'), saved);
 });
 

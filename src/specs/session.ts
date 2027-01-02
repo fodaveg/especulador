@@ -5,8 +5,11 @@
 import type { PluginNote, PluginNoteRevision } from 'hebra-plugin-api/v2';
 import type { SectionEdit } from './sections';
 
-/** Un cambio sobre el cuerpo de la nota; se puede volver a aplicar sobre un texto más nuevo. */
-export type SpecEdit = (body: string) => SectionEdit;
+/**
+ * Un cambio sobre el cuerpo de la nota; se puede volver a aplicar sobre un texto más nuevo.
+ * `null` si en ese texto cambiaría una sección que el modelo no puede tocar.
+ */
+export type SpecEdit = (body: string) => SectionEdit | null;
 
 /** Una nota que se puede leer entera (ni protegida ni sin cuerpo). */
 export type ReadableNote = PluginNote & { body: string };

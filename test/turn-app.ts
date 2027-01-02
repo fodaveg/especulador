@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { type HebraPluginApi, type PluginAiRequest } from 'hebra-plugin-api/v2';
 import type { FakeAiReply, FakeAiTurn, FakePluginApiV2 } from 'hebra-plugin-api/v2/testing';
 import { specTemplate } from '../src/specs/store';
-import { makeFake, orderProblems, seedSpec, withFiles, withLocked } from './helpers';
+import { makeFake, orderProblems, rewriting, seedSpec, withFiles, withLocked } from './helpers';
 import { startPlugin, until } from './plugin';
 
 export const LINKED_ID = '0b6f0c1e-1f5a-4c1b-9d2e-3a4b5c6d7e8f';
@@ -18,7 +18,7 @@ export const using = (...toolCalls: ReturnType<typeof call>[]): FakeAiReply => (
 
 export const READ = using(call('leer_spec_activa'));
 
-export const rewriteCall = (contenido: string) => call('reescribir_seccion', { seccion: 'Producto', contenido });
+export const rewriteCall = (contenido: string) => call('reescribir_seccion', rewriting('Producto', contenido));
 
 export const rewrite = (contenido: string): FakeAiReply => using(rewriteCall(contenido));
 

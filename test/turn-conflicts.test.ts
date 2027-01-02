@@ -3,7 +3,7 @@ import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import type { FakeAiTurn } from 'hebra-plugin-api/v2/testing';
 import { specTemplate } from '../src/specs/store';
-import { bodyOf, seedSpec } from './helpers';
+import { beforeSaving, bodyOf, seedSpec } from './helpers';
 import { until } from './plugin';
 import { call, using, READ, rewriteCall, rewrite, ASK, type Pauses, open, switchSpec, editByHand } from './turn-app';
 
@@ -104,7 +104,33 @@ test('conflicto: si la nota vuelve a cambiar, aceptar no escribe y pregunta otra
   assert.ok((await bodyOf(fake, spec.id)).includes('Del chat'));
 });
 
-test('conflicto: fusionar a mano abre la nota y deja el texto del chat para copiar', async (t) => {
+test('conflicto: si aceptar cambiaría ahora Decisiones, se descarta y la persona lee por qué', async (t) => {
+  const { fake, spec, plugin } = await openConflict(t, {}, READ, rewrite('Otra vez'), { text: 'Hecho.' });
+  const mine = '# Pagos\n\n## Producto\n\nMío\n\n### Decisiones\n\n- Se paga en el club\n';
+  fake.host.touchNote(spec.id, mine);
+  await plugin.press('Aceptar lo del chat');
+  assert.equal(await bodyOf(fake, spec.id), mine);
+  assert.match(plugin.chat.messages('tool-warn').at(-1)!, /Decisiones, que solo cambia al registrar una decisión/);
+  assert.ok(plugin.chat.buttons('Aceptar lo del chat').every((button) => button.disabled), 'no se vuelve a preguntar');
+  await plugin.say('sigue');
+  assert.match(JSON.stringify(fake.ai.requests.at(-1)!.items), /se ha descartado porque ahora cambiaría la sección Decisiones/);
+});
+
+test('conflicto al pinchar una opción: si el modelo la registra otra vez, el turno sigue y contesta', async (t) => {
+  let race = (): void => {};
+  const again = using(call('registrar_decision', { pregunta: '¿Cómo se cobra?', respuesta: 'Con Bizum' }));
+  const { fake, spec, plugin } = await open(t, {
+    turns: [ASK, again, { text: 'Elige qué texto se queda.' }],
+    wrap: (api) => beforeSaving(api, () => race())
+  });
+  await plugin.say('pregunta');
+  race = () => void editByHand(fake, spec.id);
+  await plugin.press('Bizum');
+  assert.equal(plugin.chat.buttons('Aceptar lo del chat').length, 1);
+  assert.ok(plugin.chat.text.includes('Elige qué texto se queda.'));
+});
+
+test('conflicto: fusionar a manoabre la nota y deja el texto del chat para copiar', async (t) => {
   const { fake, mine, spec, plugin } = await openConflict(t, {});
   await plugin.press('Fusionar a mano');
   await fake.settle();

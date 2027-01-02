@@ -96,6 +96,23 @@ export function makeTurn(api: HebraPluginApi, specId: string | null = null, fold
   return { api, session: createSpecSession(), specId, resolveFolder: async () => folderId };
 }
 
+/** Lo que el modelo manda a `reescribir_seccion`. */
+export const rewriting = (seccion: string, contenido: string, escenarios: unknown = [], sugerencias: unknown = []) => ({
+  seccion,
+  contenido,
+  escenarios,
+  sugerencias
+});
+
+/** `api` con algo que pasa justo antes de cada guardado, cuando el plugin ya ha leído la nota. */
+export function beforeSaving(api: HebraPluginApi, act: () => void): HebraPluginApi {
+  const noteSave: HebraPluginApi['vault']['noteSave'] = (input) => {
+    act();
+    return api.vault.noteSave(input);
+  };
+  return { ...api, vault: { ...api.vault, noteSave } };
+}
+
 export async function bodyOf(fake: FakePluginApiV2, id: string): Promise<string> {
   return (await fake.api.vault.noteRead(id))?.body ?? '';
 }

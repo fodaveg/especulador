@@ -284,9 +284,14 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
 - **Propuestas aparte:** `reescribir_seccion` separa los requisitos (`contenido`) de lo que pone el
   modelo (`escenarios` y `sugerencias`), y el código marca lo segundo. Medido con
   `mistral-small-2603`: pedirle que marcara él lo suyo, o que citara antes lo dicho, no bastaba.
-- **Reparto:** qué es un requisito y qué una propuesta lo dicen las instrucciones de Soplo (6.9.1);
-  dónde va cada cosa, los parámetros de la herramienta.
-- **Decisiones:** se compara la sección antes y después del cambio, no el encabezado pedido, porque
-  también se llega a ella por un subapartado, por el título o con otro «Decisiones» delante.
+- **Reparto:** qué es un requisito y qué una propuesta lo dicen las instrucciones de Soplo (6.9.1), y
+  los parámetros de la herramienta lo repiten en corto. Medido: con la definición solo en Soplo casi
+  dejaba de proponer escenarios.
+- **Decisiones:** se comparan todas las secciones con ese título antes y después del cambio, no el
+  encabezado pedido, porque también se llega a ellas por un subapartado o por el título de la nota. La
+  guarda viaja con el cambio: se aplica igual al aceptar un conflicto.
+- **Propuestas:** se comparan líneas enteras, sin viñeta, negrita, marca ni punto final. La que ya está
+  sin marca se da por confirmada.
+- **`crear_spec` no lleva resumen:** era una vía de texto del modelo sin marcar.
 - **Opción pinchada:** la registra el plugin y el modelo volvía a llamar a `registrar_decision`. En
   ese turno la herramienta contesta lo ya registrado, sin comparar textos.

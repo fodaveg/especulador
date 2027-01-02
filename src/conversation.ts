@@ -92,7 +92,8 @@ export class Conversation {
     try {
       const result = await appendDecision(turn.api, turn.session, specId, pregunta, respuesta);
       const { person, status, output } = saveOutcome(result, specId, () => decisionRecordedText(pregunta));
-      turn.pickedDecision = { status, output };
+      // Con `prepared`, `registrar_decision` cerraría el turno sin que nadie le conteste a la persona.
+      turn.pickedDecision = { status: status === 'prepared' ? 'unresolved' : status, output };
       if (person) this.#show(person, turn);
     } catch (error) {
       this.deps.screen.say('tool-warn', `No se ha podido registrar la decisión: ${errorText(error)}`);
@@ -161,6 +162,10 @@ export class Conversation {
     } else if (result.kind === 'conflict') {
       screen.say('tool-warn', 'La nota ha vuelto a cambiar y no he escrito nada. Mira cómo quedaría ahora.');
       this.#askAbout(result.conflict);
+    } else if (result.kind === 'decisions') {
+      discardConflict(desk.session, conflict.noteId);
+      chat.tellModel(`tu cambio en «${conflict.title}» se ha descartado porque ahora cambiaría la sección Decisiones. Léela otra vez antes de escribir.`, conflict.noteId);
+      screen.say('tool-warn', 'No he guardado el cambio del chat: con tu texto de ahora cambiaría la sección Decisiones, que solo cambia al registrar una decisión. Se queda tu texto.');
     } else {
       discardConflict(desk.session, conflict.noteId);
       screen.say('tool-warn', `${unreadableText(result)} El cambio del chat no se ha guardado.`);

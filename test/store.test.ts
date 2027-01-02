@@ -2,20 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 import { extractSection, replaceSection } from '../src/specs/sections';
-import { createSpecSession, deliverReads, queueRead, type ReadableNote, type SpecEdit, type SpecSession } from '../src/specs/session';
-import { appendDecision, listSpecs, readNote, specTemplate, writeAsAgent } from '../src/specs/store';
-import { bodyOf, makeFake, seedSpec } from './helpers';
+import { createSpecSession, deliverReads, queueRead, type ReadableNote, type SpecSession } from '../src/specs/session';
+import { acceptConflict, appendDecision, listSpecs, readNote, specTemplate, writeAsAgent } from '../src/specs/store';
+import { beforeSaving, bodyOf, makeFake, seedSpec } from './helpers';
 
-const edit: SpecEdit = (body) => replaceSection(body, 'Producto', 'Del chat');
+const edit = (body: string) => replaceSection(body, 'Producto', 'Del chat');
 
 function modelReads(session: SpecSession, note: ReadableNote): void {
   queueRead(session, note);
   deliverReads(session);
 }
 
-async function seenSpec() {
+async function seenSpec(body = specTemplate('Mi spec')) {
   const fake = makeFake();
-  const spec = await seedSpec(fake, specTemplate('Mi spec'));
+  const spec = await seedSpec(fake, body);
   const session = createSpecSession();
   const read = await readNote(fake.api, spec.id);
   assert.ok(read.kind === 'ok');
@@ -58,7 +58,7 @@ test('leer y escribir dos veces en la misma respuesta no inventa un conflicto de
 test('tras registrar una decisión hay que volver a leer: el modelo no puede borrarla sin verla', async () => {
   const { fake, spec, session } = await seenSpec();
   await appendDecision(fake.api, session, spec.id, '¿Color?', 'Azul');
-  const erase: SpecEdit = (body) => replaceSection(body, 'Decisiones', 'Ninguna');
+  const erase = (body: string) => replaceSection(body, 'Decisiones', 'Ninguna');
   assert.equal((await writeAsAgent(fake.api, session, spec.id, erase)).kind, 'unseen');
   assert.ok((await bodyOf(fake, spec.id)).includes('Azul'));
 });
@@ -76,19 +76,26 @@ test('con un conflicto sin resolver, el modelo no escribe aunque vuelva a leer',
 
 test('si la persona escribe entre la lectura y el guardado, gana su texto y queda un conflicto', async () => {
   const { fake, spec, session } = await seenSpec();
-  const vault = {
-    ...fake.api.vault,
-    noteSave(input: Parameters<HebraPluginApi['vault']['noteSave']>[0]) {
-      fake.host.touchNote(spec.id, '# A mano\n');
-      return fake.api.vault.noteSave(input);
-    }
-  };
-  const result = await writeAsAgent({ ...fake.api, vault } as HebraPluginApi, session, spec.id, edit);
+  const api = beforeSaving(fake.api, () => fake.host.touchNote(spec.id, '# A mano\n'));
+  const result = await writeAsAgent(api, session, spec.id, edit);
   assert.equal(result.kind, 'conflict');
   assert.equal(await bodyOf(fake, spec.id), '# A mano\n');
 });
 
-test('una nota protegida o borrada no se escribe', async () => {
+test('aceptar un conflicto no borra una decisión apuntada mientras estaba pendiente', async () => {
+  const body = '# T\n\n## Técnico\n\n### Decisiones\n\n- Se paga en el club\n';
+  const { fake, spec, session } = await seenSpec(body);
+  fake.host.touchNote(spec.id, body.replace('# T', '# T\n\nA mano'));
+  const keeping = 'Nuevo\n\n### Decisiones\n\n- Se paga en el club';
+  const pending = await writeAsAgent(fake.api, session, spec.id, (text) => replaceSection(text, 'Técnico', keeping));
+  assert.ok(pending.kind === 'conflict');
+  await appendDecision(fake.api, session, spec.id, '¿Color?', 'Azul');
+  const before = await bodyOf(fake, spec.id);
+  assert.equal((await acceptConflict(fake.api, session, pending.conflict)).kind, 'decisions');
+  assert.equal(await bodyOf(fake, spec.id), before);
+});
+
+test('una nota protegida o borrada no se escribe',async () => {
   const apiWith = (note: unknown) => ({ vault: { noteRead: async () => note } }) as unknown as HebraPluginApi;
   const locked = apiWith({ id: 'x', locked: true, body: null });
   assert.equal((await writeAsAgent(locked, createSpecSession(), 'x', edit)).kind, 'locked');

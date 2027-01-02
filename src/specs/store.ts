@@ -5,13 +5,21 @@
  * - El modelo solo escribe sobre un texto que ha visto (`session.seen`). Si la nota cambió
  *   después, queda un conflicto (`session.conflicts`) y decide la persona.
  * - Mientras haya un conflicto pendiente en una nota, el modelo no escribe en ella.
- * - La sección Decisiones solo cambia al registrar una (`appendDecision`).
+ * - La sección Decisiones solo cambia al registrar una (`appendDecision`), tampoco al aceptar un conflicto.
  * - Todo guardado lleva la revisión leída; si choca, Hebra deja una copia y aquí queda
  *   también como conflicto.
  */
 import type { HebraPluginApi, PluginNote, PluginNoteListItem, PluginNoteRevision } from 'hebra-plugin-api/v2';
 import { frontmatter } from './frontmatter';
-import { appendBlock, editSection, extractSection, oneLine } from './sections';
+import {
+  appendBlock,
+  editSection,
+  extractSection,
+  extractSections,
+  oneLine,
+  unpunctuated,
+  type SectionEdit
+} from './sections';
 import {
   markWritten,
   requireReread,
@@ -46,6 +54,8 @@ export type WriteResult =
   /** `repeated`: ya estaba apuntado y no se ha escrito nada nuevo. */
   | { kind: 'saved'; found: boolean; revision: PluginNoteRevision; repeated?: true }
   | { kind: 'conflict'; conflict: SpecConflict }
+  /** El cambio del modelo tocaba una sección Decisiones. */
+  | { kind: 'decisions' }
   | Unreadable;
 
 export type SaveResult =
@@ -53,9 +63,7 @@ export type SaveResult =
   /** El modelo todavía no ha leído la nota. */
   | { kind: 'unseen' }
   /** Ya había un conflicto sin resolver en la nota. */
-  | { kind: 'pending' }
-  /** El cambio tocaba la sección Decisiones. */
-  | { kind: 'decisions' };
+  | { kind: 'pending' };
 
 /** Todas las notas de la carpeta de especificaciones. */
 export async function listSpecs(api: HebraPluginApi, folderId: string): Promise<PluginNoteListItem[]> {
@@ -79,21 +87,18 @@ export async function readNote(api: HebraPluginApi, id: string): Promise<ReadRes
 
 const isReadable = (note: PluginNote): note is ReadableNote => !note.locked && note.body != null;
 
-export function specTemplate(title: string, summary = ''): string {
+export function specTemplate(title: string): string {
   const sections = ['## Producto', '## Técnico', `## ${DECISIONS_SECTION}`];
-  return [frontmatter({ title, type: 'spec' }), `# ${title}`, ...(summary ? [summary] : []), ...sections]
-    .join('\n\n')
-    .concat('\n');
+  return [frontmatter({ title, type: 'spec' }), `# ${title}`, ...sections].join('\n\n').concat('\n');
 }
 
 export async function createSpec(
   api: HebraPluginApi,
   session: SpecSession,
   folderId: string,
-  title: string,
-  summary = ''
+  title: string
 ): Promise<PluginNote> {
-  const note = await api.vault.noteCreate({ folderId, body: specTemplate(title, summary) });
+  const note = await api.vault.noteCreate({ folderId, body: specTemplate(title) });
   session.activeId = note.id;
   markWritten(session, note.id, note.revision);
   return note;
@@ -104,28 +109,38 @@ export async function writeAsAgent(
   api: HebraPluginApi,
   session: SpecSession,
   id: string,
-  edit: SpecEdit
+  edit: (body: string) => SectionEdit
 ): Promise<SaveResult> {
   if (session.conflicts.has(id)) return { kind: 'pending' };
   const read = await readNote(api, id);
   if (read.kind !== 'ok') return read;
   const seen = session.seen.get(id);
   if (!seen) return { kind: 'unseen' };
-  if (changesDecisions(read.note.body, edit)) return { kind: 'decisions' };
-  if (!sameRevision(seen, read.note.revision)) {
-    return { kind: 'conflict', conflict: openConflict(session, read.note, edit) };
-  }
-  const result = await saveOver(api, session, read.note, edit);
+  const allowed = keepingDecisions(edit);
+  if (!sameRevision(seen, read.note.revision)) return openConflict(session, read.note, allowed);
+  const result = await saveOver(api, session, read.note, allowed);
   if (result.kind === 'saved') markWritten(session, id, result.revision);
   return result;
 }
 
 /**
- * Si `edit` deja distinta la sección Decisiones. Se compara el resultado y no el encabezado pedido:
- * también se llega a ella por un subapartado suyo, por el título de la nota o con otro «Decisiones» delante.
+ * `edit`, sin admitirse donde cambiaría una sección Decisiones. La guarda va con el cambio y no con
+ * quien lo aplica, porque un conflicto lo vuelve a aplicar más tarde sobre otro texto. Se compara el
+ * resultado y no el encabezado pedido: también se llega a ella por un subapartado suyo, por el título
+ * de la nota o con otro «Decisiones» delante.
  */
-const changesDecisions = (body: string, edit: SpecEdit): boolean =>
-  extractSection(edit(body).body, DECISIONS_SECTION) !== extractSection(body, DECISIONS_SECTION);
+function keepingDecisions(edit: (body: string) => SectionEdit): SpecEdit {
+  return (body) => {
+    const edited = edit(body);
+    return sameDecisions(body, edited.body) ? edited : null;
+  };
+}
+
+function sameDecisions(before: string, after: string): boolean {
+  const old = extractSections(before, DECISIONS_SECTION);
+  const now = extractSections(after, DECISIONS_SECTION);
+  return old.length === now.length && old.every((text, index) => text === now[index]);
+}
 
 /** Con qué se cuenta que una decisión ha quedado apuntada. */
 export const decisionRecordedText = (pregunta: string): string =>
@@ -159,8 +174,6 @@ export async function appendDecision(
   return result;
 }
 
-const unpunctuated = (text: string): string => text.replace(/[.\s]+$/, '');
-
 /** Si lo último apuntado sobre la pregunta de `entry`, del día que sea, es esa respuesta, con o sin punto final. */
 function alreadyDecided(body: string, question: string, entry: string): boolean {
   const lines = extractSection(body, DECISIONS_SECTION)?.split('\n') ?? [];
@@ -176,25 +189,28 @@ async function saveOver(
   edit: SpecEdit
 ): Promise<WriteResult> {
   const edited = edit(note.body);
+  if (!edited) return { kind: 'decisions' };
   const result = await api.vault.noteSave({ id: note.id, body: edited.body, expected: note.revision });
   if (result.outcome === 'redirected') {
     const now = await readNote(api, note.id);
-    if (now.kind !== 'ok') return now;
-    return { kind: 'conflict', conflict: openConflict(session, now.note, edit) };
+    return now.kind === 'ok' ? openConflict(session, now.note, edit) : now;
   }
   return { kind: 'saved', found: edited.found, revision: result.revision };
 }
 
-function openConflict(session: SpecSession, note: ReadableNote, edit: SpecEdit): SpecConflict {
+/** Deja el cambio a la espera de que la persona decida, si se puede aplicar sobre `note`. */
+function openConflict(session: SpecSession, note: ReadableNote, edit: SpecEdit): WriteResult {
+  const edited = edit(note.body);
+  if (!edited) return { kind: 'decisions' };
   const conflict: SpecConflict = {
     noteId: note.id,
     title: note.title,
     current: { revision: note.revision, body: note.body },
-    proposed: edit(note.body).body,
+    proposed: edited.body,
     edit
   };
   session.conflicts.set(note.id, conflict);
-  return conflict;
+  return { kind: 'conflict', conflict };
 }
 
 /** La persona se queda con su texto: el cambio del chat se descarta. */
@@ -215,7 +231,7 @@ export async function acceptConflict(
   const read = await readNote(api, conflict.noteId);
   if (read.kind !== 'ok') return read;
   if (!sameRevision(read.note.revision, conflict.current.revision)) {
-    return { kind: 'conflict', conflict: openConflict(session, read.note, conflict.edit) };
+    return openConflict(session, read.note, conflict.edit);
   }
   const result = await saveOver(api, session, read.note, conflict.edit);
   if (result.kind === 'saved') discardConflict(session, conflict.noteId);

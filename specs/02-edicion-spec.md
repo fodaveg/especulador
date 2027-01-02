@@ -57,22 +57,34 @@ aceptar lo del chat, o fusionar a mano. No escribe hasta que ella elija.
 ### Requirement: lo que propone el chat va marcado
 
 Los requisitos de una sección son lo que ha dicho la persona. Los escenarios y las sugerencias del
-chat se guardan detrás, cada uno con la marca «Propuesta sin confirmar:», que la pone el código.
+chat se guardan detrás, antes del primer subapartado, cada uno con la marca «Propuesta sin
+confirmar:», que la pone el código. Una propuesta que ya está en los requisitos sin marca se da por
+confirmada y no se repite. La nota nueva solo lleva el título y las secciones vacías.
 
 #### Scenario: sugerencia del chat
 
 Dado que el chat reescribe una sección y añade una sugerencia suya, cuando se guarda, entonces la
 sugerencia aparece detrás de los requisitos con su marca.
 
+#### Scenario: propuesta confirmada
+
+Dado que el chat pasa una propuesta a los requisitos y la vuelve a mandar como sugerencia, cuando se
+guarda, entonces aparece una sola vez y sin marca.
+
 ### Requirement: Decisiones solo cambia al registrar una
 
-Ningún cambio del chat en otra sección modifica la sección `Decisiones`, tampoco a través de un
-subapartado suyo o del título de la nota. Lo comprueba el código.
+Ningún cambio del chat en otra sección modifica una sección `Decisiones`, tampoco a través de un
+subapartado suyo o del título de la nota, ni al aceptar un conflicto. Lo comprueba el código.
 
 #### Scenario: reescribir Decisiones
 
 Dado una spec con decisiones, cuando el chat intenta reescribir esa sección o poner en ella un
 diagrama, entonces la nota no cambia y el chat recibe que solo cambia registrando una decisión.
+
+#### Scenario: aceptar un cambio que ahora tocaría Decisiones
+
+Dado un conflicto pendiente y una nota que ha cambiado, cuando la persona acepta lo del chat y eso
+cambiaría `Decisiones`, entonces se queda el texto de la nota, el cambio se descarta y ella lee por qué.
 
 ### Requirement: una sección no se parte
 

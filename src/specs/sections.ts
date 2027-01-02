@@ -1,7 +1,7 @@
 /**
  * Secciones de una nota Markdown: localizarlas, leerlas y cambiarlas sin tocar el resto.
  *
- * Un único recorrido (`findSection`) decide dónde empieza y acaba cada sección, y no toma
+ * Un único recorrido (`findSections`) decide dónde empieza y acaba cada sección, y no toma
  * por encabezado ni el frontmatter ni una línea `# …` dentro de un bloque de código.
  */
 
@@ -77,25 +77,29 @@ function headingsOf(
   });
 }
 
-function findSection(lines: readonly string[], section: string): SectionRange | null {
+/** Las secciones con ese título, en el orden de la nota; una puede estar dentro de otra. */
+function findSections(lines: readonly string[], section: string): SectionRange[] {
   const headings = headingsOf(lines);
   const wanted = section.trim().toLowerCase();
-  const index = headings.findIndex(({ title }) => title === wanted);
-  if (index === -1) return null;
-  const heading = headings[index];
-  const next = headings.slice(index + 1).find(({ level }) => level <= heading.level);
-  return { start: heading.line, end: next?.line ?? lines.length, level: heading.level };
+  return headings.flatMap(({ line, level, title }, index) => {
+    if (title !== wanted) return [];
+    const next = headings.slice(index + 1).find((heading) => heading.level <= level);
+    return [{ start: line, end: next?.line ?? lines.length, level }];
+  });
 }
 
 /** Quita las líneas vacías de los extremos sin tocar la sangría de la primera con texto. */
 const trimBlankLines = (text: string): string => text.replace(/^(?:[ \t]*\r?\n)+/, '').trimEnd();
 
-/** El texto de una sección, sin su encabezado; `null` si no existe. */
-export function extractSection(body: string, section: string): string | null {
+/** El texto de cada sección con ese título, sin su encabezado. */
+export function extractSections(body: string, section: string): string[] {
   const lines = body.split('\n');
-  const range = findSection(lines, section);
-  return range ? trimBlankLines(lines.slice(range.start + 1, range.end).join('\n')) : null;
+  return findSections(lines, section).map(({ start, end }) => trimBlankLines(lines.slice(start + 1, end).join('\n')));
 }
+
+/** El texto de la primera sección con ese título, sin su encabezado; `null` si no existe. */
+export const extractSection = (body: string, section: string): string | null =>
+  extractSections(body, section)[0] ?? null;
 
 /**
  * `content` con sus encabezados por debajo de `level`. Uno de ese nivel o superior partiría la
@@ -118,7 +122,7 @@ const NEW_SECTION_LEVEL = 2;
 /** Sustituye el contenido de una sección, o la añade al final si no existe. */
 export function replaceSection(body: string, section: string, content: string): SectionEdit {
   const lines = body.split('\n');
-  const range = findSection(lines, section);
+  const range = findSections(lines, section).at(0);
   const level = range?.level ?? NEW_SECTION_LEVEL;
   const text = nestedUnder(level, trimBlankLines(content));
   if (!range) {
@@ -143,4 +147,14 @@ export function appendBlock(current: string, block: string, separator: string): 
   return current === '' ? block : `${current}${separator}${block}`;
 }
 
+/** Añade `block` a un contenido antes de su primer subapartado: detrás, quedaría dentro del último. */
+export function insertBeforeSubsections(content: string, block: string): string {
+  const lines = content.split('\n');
+  const first = headingsOf(lines, 0).at(0)?.line ?? lines.length;
+  const intro = trimBlankLines(lines.slice(0, first).join('\n'));
+  return appendBlock(appendBlock(intro, block, '\n\n'), lines.slice(first).join('\n'), '\n\n').trimEnd();
+}
+
 export const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');
+
+export const unpunctuated = (text: string): string => text.replace(/[.\s]+$/, '');

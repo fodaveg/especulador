@@ -15,8 +15,7 @@ export const createSpecTool: SpecTool = {
     parameters: {
       type: 'object',
       properties: {
-        titulo: { type: 'string', description: 'Título de la spec' },
-        resumen: { type: 'string', description: 'Resumen breve opcional' }
+        titulo: { type: 'string', description: 'Título de la spec' }
       },
       required: ['titulo']
     }
@@ -28,7 +27,7 @@ export const createSpecTool: SpecTool = {
     if (folderId === null) {
       return unresolved('NO se ha creado: la persona no ha elegido en qué carpeta va la spec.');
     }
-    const note = await createSpec(turn.api, turn.session, folderId, titulo, textOf(input, 'resumen'));
+    const note = await createSpec(turn.api, turn.session, folderId, titulo);
     turn.specId = note.id;
     return {
       status: 'read',
@@ -44,7 +43,7 @@ export const rewriteSection: SpecTool = {
   def: {
     name: 'reescribir_seccion',
     description:
-      'Reescribe una sección de la spec activa (Producto, Técnico u otra por su encabezado, menos Decisiones). Exige haberla leído antes. Si la persona cambió la nota después de tu lectura, no escribe y decide ella.',
+      'Reescribe una sección de la spec activa (Producto, Técnico u otra por su encabezado, menos Decisiones). La sustituye entera: las propuestas que ya tenía y siguen sin confirmar se vuelven a enviar en su lista. Exige haberla leído antes. Si la persona cambió la nota después de tu lectura, no escribe y decide ella.',
     parameters: {
       type: 'object',
       properties: {
@@ -52,7 +51,7 @@ export const rewriteSection: SpecTool = {
         contenido: {
           type: 'string',
           description:
-            'Los requisitos de la sección entera, en Markdown y sin su encabezado: los que ya tenía y lo que ha dicho la persona, con todos sus datos. Lo que tú has preguntado y ella no ha contestado no es un requisito'
+            'Los requisitos de la sección entera, en Markdown y sin su encabezado: los que ya tenía, lo que ha dicho la persona, con todos sus datos, y las propuestas que ha confirmado, también un escenario, ya sin marca. Lo que tú has preguntado y ella no ha contestado no es un requisito'
         },
         escenarios: {
           type: 'array',
@@ -74,8 +73,13 @@ export const rewriteSection: SpecTool = {
     const seccion = textOf(input, 'seccion');
     const contenido = textOf(input, 'contenido');
     if (!seccion || !contenido) return unresolved('Faltan la sección o el contenido.');
+    const escenarios = textsOf(input, 'escenarios');
+    const sugerencias = textsOf(input, 'sugerencias');
+    if (!escenarios || !sugerencias) {
+      return unresolved('NO se ha escrito nada: escenarios y sugerencias van como listas de textos, vacías si no hay ninguno.');
+    }
     if (!specId) return NO_ACTIVE_SPEC;
-    const text = withProposals(contenido, [...textsOf(input, 'escenarios'), ...textsOf(input, 'sugerencias')]);
+    const text = withProposals(contenido, [...escenarios, ...sugerencias]);
     const result = await writeAsAgent(api, session, specId, (body) => replaceSection(body, seccion, text));
     return saveOutcome(result, specId, ({ found }) =>
       found ? `Sección «${seccion}» actualizada.` : `Sección «${seccion}» añadida al final de la spec.`
@@ -87,7 +91,7 @@ export const recordDecision: SpecTool = {
   def: {
     name: 'registrar_decision',
     description:
-      'Apunta en la sección Decisiones de la spec activa (fecha, pregunta y respuesta) una decisión de producto: algo sobre lo que hará o cómo será lo especificado, elegido por la persona en TEXTO LIBRE. Lo que propones o recomiendas sigue siendo una pregunta abierta mientras ella no lo elija, y lo que dice sobre la propia entrevista no es una decisión de producto. La opción que pincha la apunta el plugin.',
+      'Apunta en la sección Decisiones de la spec activa (fecha, pregunta y respuesta) una decisión de producto: algo sobre lo que hará o cómo será lo especificado, elegido por la persona en TEXTO LIBRE. Lo que propones o recomiendas sigue siendo una pregunta abierta mientras ella no lo elija, y lo que dice sobre la propia entrevista no es una decisión de producto. La opción que pincha la apunta el plugin. Lo decidido, también una propuesta que confirma, se escribe además en su sección con reescribir_seccion.',
     parameters: {
       type: 'object',
       properties: {

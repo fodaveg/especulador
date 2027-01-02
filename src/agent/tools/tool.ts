@@ -100,9 +100,8 @@ export function textOf(input: ToolInput, key: string): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value : undefined;
 }
 
-/** Los textos no vacíos de una lista; ninguno si no lo es. */
-export function textsOf(input: ToolInput, key: string): string[] {
+/** Una lista de textos; `undefined` si no lo es. */
+export function textsOf(input: ToolInput, key: string): string[] | undefined {
   const value = input[key];
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((text: unknown) => (typeof text === 'string' && text.trim() !== '' ? [text.trim()] : []));
+  return Array.isArray(value) && value.every((text) => typeof text === 'string') ? value : undefined;
 }
