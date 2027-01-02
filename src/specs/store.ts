@@ -54,8 +54,8 @@ export type WriteResult =
   /** `repeated`: ya estaba apuntado y no se ha escrito nada nuevo. */
   | { kind: 'saved'; found: boolean; revision: PluginNoteRevision; repeated?: true }
   | { kind: 'conflict'; conflict: SpecConflict }
-  /** El cambio del modelo tocaba una sección Decisiones. */
-  | { kind: 'decisions' }
+  /** El cambio del modelo tocaba una sección Decisiones. `copyOf`: la nota de la que Hebra ha dejado copia. */
+  | { kind: 'decisions'; copyOf?: string }
   | Unreadable;
 
 export type SaveResult =
@@ -98,7 +98,8 @@ export async function createSpec(
   folderId: string,
   title: string
 ): Promise<PluginNote> {
-  const note = await api.vault.noteCreate({ folderId, body: specTemplate(title) });
+  // En varias líneas, lo que sigue a la primera entraría en la nota como requisito.
+  const note = await api.vault.noteCreate({ folderId, body: specTemplate(oneLine(title)) });
   session.activeId = note.id;
   markWritten(session, note.id, note.revision);
   return note;
@@ -145,6 +146,10 @@ function sameDecisions(before: string, after: string): boolean {
 /** Con qué se cuenta que una decisión ha quedado apuntada. */
 export const decisionRecordedText = (pregunta: string): string =>
   `Decisión registrada en la sección ${DECISIONS_SECTION}: «${pregunta}».`;
+
+/** Con qué se cuenta que Hebra ha apartado en una copia lo que no se ha podido guardar en la nota. */
+export const conflictCopyText = (title: string): string =>
+  `La nota cambió mientras se guardaba y Hebra ha dejado una copia de conflicto de «${titleOrUntitled(title)}» con el texto del chat.`;
 
 /**
  * Añade una decisión (fecha, pregunta y respuesta) a la sección Decisiones. Solo añade una
@@ -193,7 +198,9 @@ async function saveOver(
   const result = await api.vault.noteSave({ id: note.id, body: edited.body, expected: note.revision });
   if (result.outcome === 'redirected') {
     const now = await readNote(api, note.id);
-    return now.kind === 'ok' ? openConflict(session, now.note, edit) : now;
+    if (now.kind !== 'ok') return now;
+    const opened = openConflict(session, now.note, edit);
+    return opened.kind === 'decisions' ? { ...opened, copyOf: now.note.title } : opened;
   }
   return { kind: 'saved', found: edited.found, revision: result.revision };
 }

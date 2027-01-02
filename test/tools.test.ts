@@ -5,7 +5,7 @@ import type { SpecToolOutcome, Turn } from '../src/agent/tools/tool';
 import { deliverReads } from '../src/specs/session';
 import { extractSection } from '../src/specs/sections';
 import { specTemplate } from '../src/specs/store';
-import { bodyOf, makeFake, makeTurn, rewriting, seedSpec, withFiles } from './helpers';
+import { beforeSaving, bodyOf, makeFake, makeTurn, rewriting, seedSpec, withFiles } from './helpers';
 
 const LINKED_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_ID = '22222222-2222-4222-8222-222222222222';
@@ -179,4 +179,43 @@ test('exportar_spec deja la sección en la carpeta de la spec y rechaza otro alc
   assert.match(name, /^t-tecnica-.*\.md$/);
   assert.equal(file.folderId, spec.folderId);
   assert.equal((await use('exportar_spec', { alcance: 'todo' }, turn)).status, 'unresolved');
+});
+
+test('crear_spec deja en una línea un título con saltos: no cuela requisitos', async () => {
+  const fake = makeFake();
+  const { folderId } = await seedSpec(fake, '# Otra');
+  const outcome = await use('crear_spec', { titulo: 'T\n\n## Producto\n\nCon códigos QR' }, makeTurn(fake.api, null, folderId));
+  assert.equal(await bodyOf(fake, outcome.written!.noteId), specTemplate('T ## Producto Con códigos QR'));
+});
+
+test('el contenido que repite el encabezado de su sección no lo duplica y las propuestas van detrás', async () => {
+  const { fake, spec, turn } = await readSpec(specTemplate('T'));
+  await use('reescribir_seccion', rewriting('Producto', '## Producto\n\nX', [], ['Avisar']), turn);
+  const body = await bodyOf(fake, spec.id);
+  assert.ok(body.includes('## Producto\n\nX\n\n- Propuesta sin confirmar: Avisar\n\n## Técnico'), body);
+});
+
+test('un contenido que es solo el encabezado no vacía la sección', async () => {
+  const { fake, spec, turn } = await readSpec(specTemplate('T'));
+  const outcome = await use('reescribir_seccion', rewriting('Producto', '## Producto\n'), turn);
+  assert.equal(outcome.status, 'unresolved');
+  assert.equal(await bodyOf(fake, spec.id), specTemplate('T'));
+});
+
+test('rechazado por Decisiones tras un cambio de la persona, el modelo sabe que tiene que releer', async () => {
+  const { fake, spec, turn } = await readSpec(specTemplate('T'));
+  fake.host.touchNote(spec.id, specTemplate('A mano'));
+  const outcome = await use('reescribir_seccion', rewriting('Decisiones', 'Inventada'), turn);
+  assert.match(outcome.output, /leer_spec_activa/);
+});
+
+test('si Hebra aparta el cambio en una copia y ya no se admite, la persona lo sabe', async () => {
+  const { fake, spec, turn } = await readSpec(specTemplate('T'));
+  const mine = '# T\n\n## Técnico\n\n### Decisiones\n\n- Se paga en el club\n';
+  const api = beforeSaving(turn.api, () => fake.host.touchNote(spec.id, mine));
+  const outcome = await use('reescribir_seccion', rewriting('Técnico', 'Del chat'), { ...turn, api });
+  assert.equal(outcome.status, 'unresolved');
+  assert.equal(await bodyOf(fake, spec.id), mine);
+  assert.ok(outcome.person?.type === 'problem');
+  assert.match(outcome.person.text, /copia de conflicto de «T»/);
 });

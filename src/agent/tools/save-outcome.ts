@@ -1,5 +1,5 @@
 /** Qué se dice al modelo y a la persona según cómo haya acabado una escritura. */
-import type { SaveResult } from '../../specs/store';
+import { conflictCopyText, type SaveResult } from '../../specs/store';
 import { saved, unreadable, unresolved, type SpecToolOutcome } from './tool';
 
 type Saved = Extract<SaveResult, { kind: 'saved' }>;
@@ -29,8 +29,12 @@ export function saveOutcome(
     }),
     pending: () =>
       unresolved('NO se ha escrito nada: la persona todavía tiene que decidir sobre tu cambio anterior en esta spec.'),
-    decisions: () =>
-      unresolved('NO se ha escrito nada: ese cambio tocaba la sección Decisiones, que solo cambia con registrar_decision.'),
+    decisions: ({ copyOf }) => ({
+      ...unresolved(
+        'NO se ha escrito nada: ese cambio tocaba la sección Decisiones, que solo cambia con registrar_decision. Vuelve a leer la spec con leer_spec_activa antes de escribir en ella.'
+      ),
+      ...(copyOf !== undefined && { person: { type: 'problem', text: conflictCopyText(copyOf) } })
+    }),
     locked: unreadable,
     missing: unreadable
   };

@@ -9,7 +9,14 @@ import type { Turn } from './agent/tools/tool';
 import { canRetry, errorText } from './errors';
 import { diffText } from './specs/diff';
 import { forgetConversation, type SpecConflict } from './specs/session';
-import { acceptConflict, appendDecision, decisionRecordedText, discardConflict, unreadableText } from './specs/store';
+import {
+  acceptConflict,
+  appendDecision,
+  conflictCopyText,
+  decisionRecordedText,
+  discardConflict,
+  unreadableText
+} from './specs/store';
 import type { SpecDesk } from './spec-desk';
 import type { ChatScreen, MessageAction } from './ui/chat-view';
 import { markdownQuestion, plainQuestion } from './ui/choice-card';
@@ -163,13 +170,18 @@ export class Conversation {
       screen.say('tool-warn', 'La nota ha vuelto a cambiar y no he escrito nada. Mira cómo quedaría ahora.');
       this.#askAbout(result.conflict);
     } else if (result.kind === 'decisions') {
-      discardConflict(desk.session, conflict.noteId);
       chat.tellModel(`tu cambio en «${conflict.title}» se ha descartado porque ahora cambiaría la sección Decisiones. Léela otra vez antes de escribir.`, conflict.noteId);
-      screen.say('tool-warn', 'No he guardado el cambio del chat: con tu texto de ahora cambiaría la sección Decisiones, que solo cambia al registrar una decisión. Se queda tu texto.');
+      const copy = result.copyOf === undefined ? '' : ` ${conflictCopyText(result.copyOf)}`;
+      this.#drop(conflict, `No he guardado el cambio del chat: con tu texto de ahora cambiaría la sección Decisiones, que solo cambia al registrar una decisión. Se queda tu texto.${copy}`);
     } else {
-      discardConflict(desk.session, conflict.noteId);
-      screen.say('tool-warn', `${unreadableText(result)} El cambio del chat no se ha guardado.`);
+      this.#drop(conflict, `${unreadableText(result)} El cambio del chat no se ha guardado.`);
     }
+  }
+
+  /** El cambio del chat ya no se puede aplicar: se descarta y la persona lee por qué. */
+  #drop({ noteId }: SpecConflict, warning: string): void {
+    discardConflict(this.deps.desk.session, noteId);
+    this.deps.screen.say('tool-warn', warning);
   }
 
   #mergeByHand({ noteId, title, proposed }: SpecConflict): void {

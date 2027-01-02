@@ -59,7 +59,7 @@ aceptar lo del chat, o fusionar a mano. No escribe hasta que ella elija.
 Los requisitos de una sección son lo que ha dicho la persona. Los escenarios y las sugerencias del
 chat se guardan detrás, antes del primer subapartado, cada uno con la marca «Propuesta sin
 confirmar:», que la pone el código. Una propuesta que ya está en los requisitos sin marca se da por
-confirmada y no se repite. La nota nueva solo lleva el título y las secciones vacías.
+confirmada y no se repite, y si además estaba marcada, se queda solo la confirmada. La nota nueva solo lleva el título y las secciones vacías.
 
 #### Scenario: sugerencia del chat
 

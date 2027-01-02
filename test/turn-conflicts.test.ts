@@ -5,7 +5,7 @@ import type { FakeAiTurn } from 'hebra-plugin-api/v2/testing';
 import { specTemplate } from '../src/specs/store';
 import { beforeSaving, bodyOf, seedSpec } from './helpers';
 import { until } from './plugin';
-import { call, using, READ, rewriteCall, rewrite, ASK, type Pauses, open, switchSpec, editByHand } from './turn-app';
+import { call, using, READ, rewriteCall, rewrite, ASK, type Opening, type Pauses, open, switchSpec, editByHand } from './turn-app';
 
 test('el modelo no escribe en una spec que no ha leído', async (t) => {
   const { fake, spec, plugin } = await open(t, { turns: [rewrite('A ciegas'), { text: 'La leo.' }] });
@@ -68,9 +68,11 @@ test('el turno escribe en la spec con la que empezó aunque se abra otra a mitad
 });
 
 /** Un turno que acaba en conflicto: la persona escribe después de que el modelo lea. */
-async function openConflict(t: TestContext, ...after: FakeAiTurn[]) {
+const openConflict = (t: TestContext, ...after: FakeAiTurn[]) => openConflictWith(t, {}, ...after);
+
+async function openConflictWith(t: TestContext, { wrap }: Pick<Opening, 'wrap'>, ...after: FakeAiTurn[]) {
   const pauses: Pauses = {};
-  const app = await open(t, { pauses, turns: [READ, rewrite('Del chat'), ...after] });
+  const app = await open(t, { pauses, wrap, turns: [READ, rewrite('Del chat'), ...after] });
   let mine = '';
   pauses[2] = async () => void (mine = editByHand(app.fake, app.spec.id));
   await app.plugin.say('escribe');
@@ -116,6 +118,27 @@ test('conflicto: si aceptar cambiaría ahora Decisiones, se descarta y la person
   assert.match(JSON.stringify(fake.ai.requests.at(-1)!.items), /se ha descartado porque ahora cambiaría la sección Decisiones/);
 });
 
+test('conflicto: tras descartarse por Decisiones, el modelo vuelve a leer y escribe en esa nota', async (t) => {
+  const kept = '### Decisiones\n\n- Se paga en el club';
+  const again = rewrite(`Del chat otra vez\n\n${kept}`);
+  const { fake, spec, plugin } = await openConflict(t, READ, again, { text: 'Hecho.' });
+  fake.host.touchNote(spec.id, `# Pagos\n\n## Producto\n\nMío\n\n${kept}\n`);
+  await plugin.press('Aceptar lo del chat');
+  await plugin.say('sigue');
+  assert.ok((await bodyOf(fake, spec.id)).includes('Del chat otra vez'));
+});
+
+test('conflicto: si Hebra aparta lo aceptado en una copia y ya no se admite, la persona lo sabe', async (t) => {
+  let race = (): void => {};
+  const wrap: Opening['wrap'] = (api) => beforeSaving(api, () => race());
+  const { fake, spec, plugin } = await openConflictWith(t, { wrap }, {});
+  const mine = '# Pagos\n\n## Producto\n\n### Decisiones\n\n- Se paga en el club\n';
+  race = () => fake.host.touchNote(spec.id, mine);
+  await plugin.press('Aceptar lo del chat');
+  assert.equal(await bodyOf(fake, spec.id), mine);
+  assert.match(plugin.chat.messages('tool-warn').at(-1)!, /copia de conflicto de «/);
+});
+
 test('conflicto al pinchar una opción: si el modelo la registra otra vez, el turno sigue y contesta', async (t) => {
   let race = (): void => {};
   const again = using(call('registrar_decision', { pregunta: '¿Cómo se cobra?', respuesta: 'Con Bizum' }));
@@ -130,7 +153,7 @@ test('conflicto al pinchar una opción: si el modelo la registra otra vez, el tu
   assert.ok(plugin.chat.text.includes('Elige qué texto se queda.'));
 });
 
-test('conflicto: fusionar a manoabre la nota y deja el texto del chat para copiar', async (t) => {
+test('conflicto: fusionar a mano abre la nota y deja el texto del chat para copiar', async (t) => {
   const { fake, mine, spec, plugin } = await openConflict(t, {});
   await plugin.press('Fusionar a mano');
   await fake.settle();

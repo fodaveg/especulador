@@ -74,3 +74,44 @@ test('una sección nueva tampoco se parte con sus propios encabezados', () => {
   const result = replaceSection(specTemplate('T'), 'Nueva', '# Uno\n\n## Dos');
   assert.equal(extractSection(result.body, 'Nueva'), '### Uno\n\n#### Dos');
 });
+
+const DECIDED = '- Se paga en el club';
+
+test('un encabezado subrayado es un encabezado, con su nivel y sus dos líneas', () => {
+  const body = `# T\n\nTécnico\n---\n\nviejo\n\nDecisiones\n---\n\n${DECIDED}\n`;
+  assert.equal(extractSection(body, 'Técnico'), 'viejo');
+  assert.equal(extractSection(body, 'Decisiones'), DECIDED);
+  assert.equal(replaceSection(body, 'Técnico', 'nuevo').body, body.replace('viejo', 'nuevo'));
+  const levelOne = `## A\n\nviejo\n\nDecisiones\n===\n\n${DECIDED}\n`;
+  assert.equal(replaceSection(levelOne, 'A', 'nuevo').body, levelOne.replace('viejo', 'nuevo'));
+  assert.equal(extractSection('Técnico\r\n---\r\n\r\nx\r\n', 'Técnico'), 'x');
+});
+
+test('los subapartados subrayados del contenido bajan de nivel', () => {
+  const result = replaceSection(specTemplate('T'), 'Producto', 'Uno\n===\n\na\n\nDos\n---\n\nb');
+  assert.equal(extractSection(result.body, 'Producto'), '### Uno\n\na\n\n#### Dos\n\nb');
+});
+
+test('lo que no es un encabezado subrayado no parte la sección', () => {
+  for (const content of [
+    'texto\n\n---\n\nmás',
+    '```md\nDecisiones\n---\n```',
+    '| a |\n| - |\n| b |\n---',
+    '> cita\n---',
+    '> cita\nsigue\n---',
+    '- elemento\n---',
+    '1. elemento\nsigue\n---',
+    '- elemento\n\n  Decisiones\n---',
+    '    código\n---'
+  ]) {
+    const body = `## A\n\n${content}\n\n## B\n\nb\n`;
+    assert.equal(extractSection(body, 'A'), content, content);
+  }
+  assert.equal(extractSection('---\ntitle: x\n---\n\ntexto', 'title: x'), null);
+});
+
+test('un bloque de código se reconoce también con finales de línea CRLF', () => {
+  const code = '```sh\r\n# instalar\r\npnpm i\r\n```';
+  const body = `## Técnico\r\n\r\n${code}\r\n\r\nsigue\r\n\r\n## Producto\r\n\r\nx\r\n`;
+  assert.equal(extractSection(body, 'Técnico'), `${code}\r\n\r\nsigue`);
+});

@@ -1,8 +1,8 @@
 /**
  * Secciones de una nota Markdown: localizarlas, leerlas y cambiarlas sin tocar el resto.
  *
- * Un único recorrido (`findSections`) decide dónde empieza y acaba cada sección, y no toma
- * por encabezado ni el frontmatter ni una línea `# …` dentro de un bloque de código.
+ * Un único recorrido (`headingsOf`) decide qué es un encabezado, con `#` o subrayado (Setext), y
+ * no toma por tal ni el frontmatter ni nada de dentro de un bloque de código.
  */
 
 /** Un bloque de código con vallas: líneas de apertura y de cierre, las dos incluidas. */
@@ -13,9 +13,20 @@ export interface FencedBlock {
   readonly language: string;
 }
 
-/** Líneas `[start, end)`; la línea `start` es el encabezado. */
+interface Heading {
+  /** La primera de sus líneas y cuántas ocupa: una con `#`, dos o más si va subrayado. */
+  readonly line: number;
+  readonly height: number;
+  readonly level: number;
+  /** El texto tal cual, para volver a escribirlo, y en minúsculas, para compararlo. */
+  readonly text: string;
+  readonly title: string;
+}
+
+/** Líneas `[start, end)`; de `start` a `contentStart` va el encabezado. */
 interface SectionRange {
   readonly start: number;
+  readonly contentStart: number;
   readonly end: number;
   readonly level: number;
 }
@@ -27,7 +38,14 @@ export interface SectionEdit {
 }
 
 const HEADING = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*\r?$/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
+const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)\r?$/;
+const UNDERLINE = /^ {0,3}(=+|-+)[ \t]*\r?$/;
+const THEMATIC_BREAK = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*\r?$/;
+const LIST_ITEM = /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?:\s|$)/;
+const QUOTE_OR_TABLE = /^ {0,3}[>|]/;
+const INDENTED_CODE = /^(?: {4}|\t)/;
+
+const titleKey = (title: string): string => title.trim().toLowerCase();
 
 /** Los bloques de código de `lines`. Uno sin cerrar llega hasta el final, como en CommonMark. */
 export function fencedBlocks(lines: readonly string[]): FencedBlock[] {
@@ -61,30 +79,73 @@ export function frontmatterEnd(lines: readonly string[]): number {
   return closing === -1 ? 0 : closing + 1;
 }
 
-/** Los encabezados de `lines` a partir de `firstLine`: por defecto, la que sigue al frontmatter. */
-function headingsOf(
+const headingOf = (line: number, height: number, level: number, text: string): Heading => ({
+  line,
+  height,
+  level,
+  text,
+  title: titleKey(text)
+});
+
+/** Si tras `line` empieza un párrafo nuevo. */
+const endsParagraph = (line: string): boolean =>
+  line.trim() === '' || HEADING.test(line) || UNDERLINE.test(line) || THEMATIC_BREAK.test(line);
+
+/** Un párrafo con sangría detrás de un elemento de lista sigue siendo parte de él. */
+function insideList(lines: readonly string[], start: number): boolean {
+  if (!/^[ \t]/.test(lines[start])) return false;
+  const owner = lines.slice(0, start).reverse().find((line) => /^\S/.test(line));
+  return owner !== undefined && LIST_ITEM.test(owner);
+}
+
+/**
+ * El encabezado Setext que cierra la línea `underline`: el párrafo que tiene justo encima. No lo es
+ * lo que hay sobre un separador, ni una cita, una tabla, un elemento de lista o código sangrado.
+ */
+function setextHeading(
   lines: readonly string[],
-  firstLine = frontmatterEnd(lines)
-): { line: number; level: number; title: string }[] {
+  underline: number,
+  isBoundary: (line: number) => boolean
+): Heading | null {
+  const marker = UNDERLINE.exec(lines[underline])?.[1];
+  if (!marker) return null;
+  let start = underline;
+  while (!isBoundary(start - 1)) start--;
+  const paragraph = lines.slice(start, underline);
+  const isText =
+    paragraph.length > 0 &&
+    !paragraph.some((line) => LIST_ITEM.test(line) || QUOTE_OR_TABLE.test(line)) &&
+    !INDENTED_CODE.test(paragraph[0]) &&
+    !insideList(lines, start);
+  if (!isText) return null;
+  const text = paragraph.map((line) => line.trim()).join(' ');
+  return headingOf(start, paragraph.length + 1, marker[0] === '=' ? 1 : 2, text);
+}
+
+/** Los encabezados de `lines` a partir de `firstLine`: por defecto, la que sigue al frontmatter. */
+function headingsOf(lines: readonly string[], firstLine = frontmatterEnd(lines)): Heading[] {
   const blocks = fencedBlocks(lines.slice(firstLine)).map(({ start, end }) => ({
     start: start + firstLine,
     end: end + firstLine
   }));
+  const inCode = (line: number): boolean => blocks.some(({ start, end }) => line >= start && line <= end);
+  const isBoundary = (line: number): boolean => line < firstLine || inCode(line) || endsParagraph(lines[line]);
   return lines.flatMap((text, line) => {
-    if (line < firstLine || blocks.some(({ start, end }) => line >= start && line <= end)) return [];
+    if (line < firstLine || inCode(line)) return [];
     const match = HEADING.exec(text);
-    return match ? [{ line, level: match[1].length, title: match[2].trim().toLowerCase() }] : [];
+    if (match) return [headingOf(line, 1, match[1].length, match[2].trim())];
+    return setextHeading(lines, line, isBoundary) ?? [];
   });
 }
 
 /** Las secciones con ese título, en el orden de la nota; una puede estar dentro de otra. */
 function findSections(lines: readonly string[], section: string): SectionRange[] {
   const headings = headingsOf(lines);
-  const wanted = section.trim().toLowerCase();
-  return headings.flatMap(({ line, level, title }, index) => {
+  const wanted = titleKey(section);
+  return headings.flatMap(({ line, height, level, title }, index) => {
     if (title !== wanted) return [];
     const next = headings.slice(index + 1).find((heading) => heading.level <= level);
-    return [{ start: line, end: next?.line ?? lines.length, level }];
+    return [{ start: line, contentStart: line + height, end: next?.line ?? lines.length, level }];
   });
 }
 
@@ -94,7 +155,9 @@ const trimBlankLines = (text: string): string => text.replace(/^(?:[ \t]*\r?\n)+
 /** El texto de cada sección con ese título, sin su encabezado. */
 export function extractSections(body: string, section: string): string[] {
   const lines = body.split('\n');
-  return findSections(lines, section).map(({ start, end }) => trimBlankLines(lines.slice(start + 1, end).join('\n')));
+  return findSections(lines, section).map(({ contentStart, end }) =>
+    trimBlankLines(lines.slice(contentStart, end).join('\n'))
+  );
 }
 
 /** El texto de la primera sección con ese título, sin su encabezado; `null` si no existe. */
@@ -110,10 +173,20 @@ function nestedUnder(level: number, content: string): string {
   const headings = headingsOf(lines, 0);
   const shift = level + 1 - Math.min(...headings.map((heading) => heading.level));
   if (shift <= 0) return content;
-  for (const heading of headings) {
-    lines[heading.line] = lines[heading.line].replace(/#{1,6}/, '#'.repeat(Math.min(6, heading.level + shift)));
+  // De abajo arriba: un encabezado subrayado pasa a ocupar una línea y movería los de después.
+  for (const { line, height, level, text } of headings.reverse()) {
+    const marks = '#'.repeat(Math.min(6, level + shift));
+    lines.splice(line, height, height === 1 ? lines[line].replace(/#{1,6}/, marks) : `${marks} ${text}`);
   }
   return lines.join('\n');
+}
+
+/** `content` sin el encabezado de su propia sección, si empieza por él. */
+export function withoutOwnHeading(section: string, content: string): string {
+  const lines = trimBlankLines(content).split('\n');
+  const first = headingsOf(lines, 0).at(0);
+  if (first?.line !== 0 || first.title !== titleKey(section)) return content;
+  return trimBlankLines(lines.slice(first.height).join('\n'));
 }
 
 /** El nivel de las secciones que se añaden a una spec. */
@@ -129,7 +202,7 @@ export function replaceSection(body: string, section: string, content: string): 
     const heading = `${'#'.repeat(level)} ${section.trim()}`;
     return { body: `${body.trimEnd()}\n\n${heading}\n\n${text}\n`, found: false };
   }
-  const edited = [...lines.slice(0, range.start + 1), '', text, '', ...lines.slice(range.end)];
+  const edited = [...lines.slice(0, range.contentStart), '', text, '', ...lines.slice(range.end)];
   return { body: edited.join('\n'), found: true };
 }
 

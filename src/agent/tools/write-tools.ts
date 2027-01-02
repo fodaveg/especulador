@@ -1,7 +1,7 @@
 /** Escritura en la spec del turno. Ninguna pisa un cambio de la persona (`specs/store.ts`). */
 import { appendMermaidBlock, replaceMermaidBlock } from '../../specs/mermaid-block';
 import { withProposals } from '../../specs/proposals';
-import { replaceSection } from '../../specs/sections';
+import { replaceSection, withoutOwnHeading } from '../../specs/sections';
 import { appendDecision, createSpec, decisionRecordedText, writeAsAgent } from '../../specs/store';
 import { validateMermaid } from '../mermaid';
 import { saveOutcome } from './save-outcome';
@@ -72,14 +72,15 @@ export const rewriteSection: SpecTool = {
   async run(input, { api, session, specId }) {
     const seccion = textOf(input, 'seccion');
     const contenido = textOf(input, 'contenido');
-    if (!seccion || !contenido) return unresolved('Faltan la sección o el contenido.');
+    const requisitos = seccion && contenido ? withoutOwnHeading(seccion, contenido) : '';
+    if (!seccion || !requisitos) return unresolved('Faltan la sección o el contenido.');
     const escenarios = textsOf(input, 'escenarios');
     const sugerencias = textsOf(input, 'sugerencias');
     if (!escenarios || !sugerencias) {
       return unresolved('NO se ha escrito nada: escenarios y sugerencias van como listas de textos, vacías si no hay ninguno.');
     }
     if (!specId) return NO_ACTIVE_SPEC;
-    const text = withProposals(contenido, [...escenarios, ...sugerencias]);
+    const text = withProposals(requisitos, [...escenarios, ...sugerencias]);
     const result = await writeAsAgent(api, session, specId, (body) => replaceSection(body, seccion, text));
     return saveOutcome(result, specId, ({ found }) =>
       found ? `Sección «${seccion}» actualizada.` : `Sección «${seccion}» añadida al final de la spec.`

@@ -95,7 +95,7 @@ test('aceptar un conflicto no borra una decisión apuntada mientras estaba pendi
   assert.equal(await bodyOf(fake, spec.id), before);
 });
 
-test('una nota protegida o borrada no se escribe',async () => {
+test('una nota protegida o borrada no se escribe', async () => {
   const apiWith = (note: unknown) => ({ vault: { noteRead: async () => note } }) as unknown as HebraPluginApi;
   const locked = apiWith({ id: 'x', locked: true, body: null });
   assert.equal((await writeAsAgent(locked, createSpecSession(), 'x', edit)).kind, 'locked');
