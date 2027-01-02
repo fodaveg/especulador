@@ -257,12 +257,18 @@ Pendiente de David: si un diagrama (o cualquier cambio) se propone antes de escr
 - **Tarea y prompt:** `spec-interview` de Soplo. El plugin solo añade sus hechos: quién es, sus
   herramientas, la spec activa, las opciones pinchables y la exportación manual.
 - **`noteIds`:** las notas cuyo contenido está en la conversación, también las de turnos
-  anteriores. Hebra solo comprueba las declaradas.
+  anteriores. Hebra solo comprueba las declaradas. La lista solo crece hasta «Conversación nueva»:
+  un turno que se sigue enviando puede resumir lo leído en otro ya recortado.
 - **Conversación nueva:** un botón de la barra borra el historial, lo leído y los conflictos sin
-  resolver. Es la salida cuando una nota ya leída pasa a estar excluida (`note_excluded`).
-- **Historial:** cada turno se cierra con un mensaje del asistente (Mistral no admite el de la
-  persona tras el resultado de una herramienta) y se recorta por turnos enteros a 256 KiB y 256
-  mensajes. Si un turno falla, el siguiente sabe lo que sí quedó guardado.
+  resolver. Es una de las salidas cuando una nota ya leída pasa a estar excluida (`note_excluded`);
+  la otra es sacarla de ahí y pulsar «Reintentar».
+- **Historial:** cada turno se cierra con un mensaje del asistente, así el modelo sabe después qué
+  preguntó o hizo y no queda el de la persona tras el resultado de una herramienta
+  (`mistral-small-2603` lo aceptaba el 2 ene 2027; el cierre se mantiene por otras plantillas). Se
+  recorta por turnos enteros a 256 KiB, medidos en bytes, y 256 mensajes. Si un turno falla, el siguiente sabe lo que sí quedó guardado.
+- **Escritura repetida:** los encabezados del contenido de una sección se bajan por debajo del
+  suyo (uno igual o superior la partía y cada reescritura duplicaba), y registrar otra vez la
+  última respuesta de una pregunta no añade línea (un turno que se repite la volvía a registrar).
 - **Datos antiguos:** modelo, tope y gasto se borran al arrancar. La clave queda en el llavero del
   dispositivo: borrarla exigiría seguir pidiendo `secrets`.
 

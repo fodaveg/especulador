@@ -12,7 +12,8 @@
   pidiendo `secrets`. Quien no la use más puede revocarla en la consola de Mistral.
 - Necesita antes: Hebra con la API 2.7.0 y Soplo 6.9.0 desplegados (`apiVersion` `^2.7.0`: una
   Hebra anterior se queda en la 0.1.8).
-- Sin comprobar: el recorrido con Hebra y Soplo reales.
+- Probado con Mistral real a través del código de hebra-server (2 ene 2027), no en una Hebra
+  desplegada. Sin comprobar: el recorrido con Hebra y Soplo reales.
 
 ## 0.1.8 — PUBLICADA (2 ene 2027)
 

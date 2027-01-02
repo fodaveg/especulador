@@ -7,9 +7,9 @@ import { isTruncatingEnd, runChat, type ChatEnd } from '@fodaveg/soplo/chat';
 import type { ModelItem, StreamingChatModel } from '@fodaveg/soplo/core';
 import { SPEC_INTERVIEW_MAX_ROUNDS } from '@fodaveg/soplo/tasks';
 import { deliverReads, forgetReads, forgetSeen, type SpecSession } from '../specs/session';
-import { readNote } from '../specs/store';
+import { readNote, titleOrUntitled } from '../specs/store';
 import { namingExcluded } from './excluded';
-import { closedReply, History, seenText } from './history';
+import { ChatHistory, closedReply, seenText } from './history';
 import { CHOSEN_BY_HOST } from './motor';
 import { systemPrompt } from './prompt';
 import { conversationTools } from './tools';
@@ -31,7 +31,7 @@ const NO_ANSWER: TurnEvent = { type: 'problem', text: 'La IA ha terminado sin co
  * `model` con cada petición recortada a lo que cabe. Lo que va en ella es lo que el modelo tiene
  * delante: si algo se ha caído tiene que volver a leer, y lo leído ahora cuenta como visto.
  */
-const fittingHistory = (model: StreamingChatModel, history: History, session: SpecSession): StreamingChatModel => ({
+const fittingHistory = (model: StreamingChatModel, history: ChatHistory, session: SpecSession): StreamingChatModel => ({
   provider: model.provider,
   stream(request, options) {
     const items = history.fit(request, () => forgetSeen(session));
@@ -56,7 +56,12 @@ interface TurnRecord {
 }
 
 export class ChatSession {
-  readonly #history = new History();
+  readonly #history = new ChatHistory();
+  /**
+   * Las notas cuyo contenido ha entrado en la conversación. Solo crece: un turno que se sigue
+   * enviando puede resumir lo leído en otro que ya se ha recortado.
+   */
+  readonly #declared = new Set<string>();
   /** Lo que el modelo tiene que saber en el próximo turno y no está en el historial. */
   #news: News[] = [];
 
@@ -69,6 +74,7 @@ export class ChatSession {
   /** Empieza de cero: sin historial, sin notas leídas y sin avisos pendientes. */
   reset(): void {
     this.#history.clear();
+    this.#declared.clear();
     this.#news = [];
   }
 
@@ -78,7 +84,7 @@ export class ChatSession {
    */
   async *send(text: string, turn: Turn): AsyncGenerator<TurnEvent, void, undefined> {
     const record: TurnRecord = { noteIds: new Set(this.#news.map(({ noteId }) => noteId)), writes: [], seen: [] };
-    const noteIds = (): string[] => [...new Set([...this.#history.noteIds, ...record.noteIds])];
+    const noteIds = (): string[] => [...new Set([...this.#declared, ...record.noteIds])];
     const model = fittingHistory(this.createMotor(noteIds), this.#history, turn.session);
     const message: ModelItem = {
       type: 'message',
@@ -87,14 +93,22 @@ export class ChatSession {
     };
     try {
       const end = yield* this.#converse(model, turn, [...this.#history.items, message], record);
-      this.#history.add([message, ...closedReply(end, record.seen)], record.noteIds);
+      this.#history.add([message, ...closedReply(end, record.seen)]);
+      for (const noteId of record.noteIds) this.#declared.add(noteId);
       this.#news = [];
     } catch (error) {
       forgetReads(turn.session);
-      for (const write of record.writes) {
-        this.tellModel(`un turno falló, pero esto ya quedó hecho y guardado: ${write.text}`, write.noteId);
-      }
+      await this.#tellWrites(turn.api, record.writes);
       throw await namingExcluded(error, turn.api, noteIds());
+    }
+  }
+
+  /** Lo escrito en un turno que ha fallado, para que el siguiente sepa qué está hecho y en qué spec. */
+  async #tellWrites(api: Turn['api'], writes: readonly Write[]): Promise<void> {
+    for (const { noteId, text } of writes) {
+      const read = await readNote(api, noteId);
+      const where = read.kind === 'ok' ? ` en la spec «${titleOrUntitled(read.note.title)}»` : '';
+      this.tellModel(`un turno falló, pero esto ya quedó hecho y guardado${where}: ${text}`, noteId);
     }
   }
 

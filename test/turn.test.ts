@@ -21,7 +21,7 @@ const rewriteCall = (contenido: string) => call('reescribir_seccion', { seccion:
 const rewrite = (contenido: string): FakeAiReply => using(rewriteCall(contenido));
 const ASK = using(call('preguntar_con_opciones', { pregunta: '¿Cobro?', opciones: ['Tarjeta', 'Bizum'] }));
 
-const WITHOUT_RETRY = ['invalid_request', 'note_excluded', 'task_not_allowed', 'plugin_not_allowed'];
+const WITHOUT_RETRY = ['invalid_request', 'task_not_allowed', 'plugin_not_allowed'];
 
 /** Lo que pasa antes de que salga la petición número n (la primera es la 1). */
 type Pauses = Record<number, () => Promise<void>>;
@@ -158,8 +158,53 @@ test('una nota que pasa a estar excluida se dice por su nombre', async (t) => {
   await plugin.say('lee');
   locked.add(spec.id);
   await plugin.say('sigue');
-  assert.match(plugin.chat.messages('error')[0], /«Pagos» está ahora en una carpeta excluida/);
+  assert.match(plugin.chat.messages('error')[0], /«Pagos» ya no se puede enviar a la IA/);
   assert.equal(fake.ai.requests.length, 3);
+});
+
+test('varias notas excluidas se dicen en plural, sin afirmar la causa', async (t) => {
+  const { fake, spec, plugin, locked } = await open(t, {
+    ...linking,
+    turns: [...readBoth, { text: 'Leídas.' }, { error: 'note_excluded' }]
+  });
+  await plugin.say('lee');
+  locked.add(spec.id);
+  locked.add(LINKED_ID);
+  await plugin.say('sigue');
+
+  const said = plugin.chat.messages('error')[0];
+  assert.match(said, /«Pagos», «Enlazada» ya no se pueden enviar a la IA: pueden estar protegidas, en la papelera o en/);
+  assert.equal(fake.ai.requests.length, 4);
+});
+
+test('sacada de la carpeta excluida, «Reintentar» funciona', async (t) => {
+  const { spec, plugin, locked } = await open(t, {
+    turns: [READ, { text: 'Leída.' }, { error: 'note_excluded' }, { text: 'Ahora sí.' }]
+  });
+  await plugin.say('lee');
+  locked.add(spec.id);
+  await plugin.say('sigue');
+  locked.delete(spec.id);
+  await plugin.press('Reintentar');
+
+  assert.equal(plugin.chat.messages('error').length, 1);
+  assert.equal(plugin.chat.messages('assistant').at(-1), 'Ahora sí.');
+});
+
+test('un turno que falla tras decidir y escribir no duplica la decisión al reintentar', async (t) => {
+  const both = using(
+    call('registrar_decision', { pregunta: '¿Cancelación?', respuesta: '24 horas antes' }),
+    rewriteCall('Se cancela hasta 24 horas antes')
+  );
+  const { fake, spec, plugin } = await open(t, {
+    turns: [READ, both, { error: 'unavailable' }, READ, both, READ, both, { text: 'Hecho.' }]
+  });
+  await plugin.say('decide y escribe');
+  await plugin.press('Reintentar');
+
+  const body = await bodyOf(fake, spec.id);
+  assert.equal(body.split('**¿Cancelación?**').length, 2);
+  assert.ok(body.includes('Se cancela hasta 24 horas antes'));
 });
 
 /** Turnos que acaban en la salida de una herramienta, o sin decir nada. */
@@ -217,6 +262,7 @@ for (const [tool, { turns, told }] of Object.entries(WRITES)) {
     assert.ok(message.type === 'message');
     assert.match(message.content, /\[Aviso de Especulador: un turno falló, pero esto ya quedó hecho/);
     assert.match(message.content, told);
+    assert.match(message.content, /guardado en la spec «(Pagos|Avisos)»: /);
     assert.ok(sent.noteIds.length > 0);
   });
 }
@@ -243,6 +289,28 @@ test('una conversación larga se recorta a lo que admite el servidor, y obliga a
   assert.ok(!JSON.stringify(fake.ai.requests.at(-1)!.items).includes('"lee"'), 'el turno de la lectura se ha caído');
   assert.equal(await bodyOf(fake, spec.id), before);
   assert.deepEqual(plugin.chat.messages('error'), []);
+});
+
+test('el recorte cuenta bytes: los signos de tres bytes no pasan del tope', async (t) => {
+  const long = { text: '→—✅'.repeat(13_000) };
+  const { fake, plugin } = await open(t, { turns: [long, long, long, { text: 'Fin.' }] });
+  for (const message of ['uno', 'dos', 'tres', 'cuatro']) await plugin.say(message);
+
+  assert.ok(fake.ai.requests.every(fitsTheServer), String(fake.ai.requests.map(sizeOf)));
+  assert.ok(JSON.stringify(fake.ai.requests.at(-1)!.items).includes('"tres"'), 'lo que cabe se queda');
+});
+
+test('una nota leída en un turno ya recortado sigue declarada', async (t) => {
+  const long = { text: 'canción 🎵 '.repeat(5000) };
+  const { fake, plugin } = await open(t, {
+    ...linking,
+    turns: [...readBoth, { text: 'Leídas.' }, long, long, long, long, { text: 'Sigo.' }]
+  });
+  for (const message of ['lee', 'uno', 'dos', 'tres', 'cuatro', 'cinco']) await plugin.say(message);
+
+  const last = fake.ai.requests.at(-1)!;
+  assert.ok(!JSON.stringify(last.items).includes('"lee"'), 'el turno de la lectura se ha caído');
+  assert.ok(last.noteIds.includes(LINKED_ID));
 });
 
 test('una conversación de muchos mensajes no pasa del tope', async (t) => {
@@ -545,4 +613,9 @@ test('la spec que crea el chat se abre, queda activa y va al proyecto de la nota
   assert.equal(created?.title, 'Avisos: v2');
   assert.ok(fake.ai.requests.at(-1)!.noteIds.includes(created!.id));
   await until('sale en la barra', () => plugin.chat.el.querySelector('select')!.value === created!.id);
+});
+
+test('una conversación con un id de llamada repetido y sin contestar se rechaza', () => {
+  const open = { type: 'function_call', callId: 'abc', name: 'leer_spec_activa', argumentsJson: '{}' } as const;
+  assert.ok(orderProblems([open, open]).includes('id de llamada repetido: abc'));
 });

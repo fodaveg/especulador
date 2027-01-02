@@ -32,8 +32,17 @@ interface AiErrorText {
   readonly wait?: (time: string) => string;
 }
 
-const EXCLUDED_ACTION =
-  'Sácala de ahí en Hebra, o pulsa «Conversación nueva» y sigue con otras notas.';
+/** Lo que se dice de una nota que Hebra no deja salir, o de varias. El error no dice por qué. */
+const EXCLUDED = {
+  one: 'ya no se puede enviar a la IA: puede estar protegida, en la papelera o en una carpeta excluida de la IA. Si está en la papelera o en una carpeta excluida, sácala de ahí en Hebra y reintenta; o pulsa «Conversación nueva» y sigue con otras notas.',
+  many: 'ya no se pueden enviar a la IA: pueden estar protegidas, en la papelera o en una carpeta excluida de la IA. Si están en la papelera o en una carpeta excluida, sácalas de ahí en Hebra y reintenta; o pulsa «Conversación nueva» y sigue con otras notas.'
+};
+
+/** Por qué no ha salido nada; sin `titles`, no se sabe qué nota es. */
+function excludedText(titles: readonly string[]): string {
+  const subject = titles.length > 0 ? quoted(titles) : 'una nota leída en esta conversación';
+  return `No se ha enviado nada: ${subject} ${titles.length > 1 ? EXCLUDED.many : EXCLUDED.one}`;
+}
 
 const AI_ERRORS: Readonly<Record<PluginAiErrorCode, AiErrorText>> = {
   signed_out: {
@@ -46,10 +55,7 @@ const AI_ERRORS: Readonly<Record<PluginAiErrorCode, AiErrorText>> = {
     text: 'La IA está apagada en tu organización, o tu cuenta no está en ninguna. Pide a quien la administra que la encienda o que te añada.',
     retryable: true
   },
-  note_excluded: {
-    text: `No se ha enviado nada: una nota leída en esta conversación está ahora en una carpeta excluida de la IA o en la papelera. ${EXCLUDED_ACTION}`,
-    retryable: false
-  },
+  note_excluded: { text: excludedText([]), retryable: true },
   task_not_allowed: { text: 'Esta versión de Hebra no sirve la entrevista de specs. Actualiza Hebra.', retryable: false },
   plugin_not_allowed: {
     text: 'Hebra no permite a este plugin usar su IA. Actualiza Hebra, o desinstala Especulador y vuelve a instalarlo desde su origen oficial.',
@@ -77,9 +83,7 @@ export function canRetry(error: unknown): boolean {
 }
 
 export function errorText(error: unknown): string {
-  if (error instanceof ExcludedNotesError) {
-    return `No se ha enviado nada: ${quoted(error.titles)} está ahora en una carpeta excluida de la IA o en la papelera. ${EXCLUDED_ACTION}`;
-  }
+  if (error instanceof ExcludedNotesError) return excludedText(error.titles);
   if (isPluginAiError(error)) return aiErrorText(error);
   // Lo que queda de Soplo: un turno que no termina como un turno.
   if (error instanceof ProviderError) return 'La IA ha contestado algo que no se entiende.';

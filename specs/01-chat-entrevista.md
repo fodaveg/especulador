@@ -71,8 +71,8 @@ cuenta de la persona. Los fallos se muestran en castellano y no borran lo ya esc
 
 Dado que no hay cuenta conectada, que la IA está apagada en la organización, que el cupo de hoy
 está agotado o que una nota de la conversación está en una carpeta excluida, cuando la persona
-escribe, entonces el chat dice cuál de esas causas es, qué nota si es una excluida y, con el cupo,
-cuándo se renueva si Hebra lo sabe.
+escribe, entonces el chat dice cuál de esas causas es y, con el cupo, cuándo se renueva si Hebra
+lo sabe. De una nota que no se puede enviar dice cuál es y qué hacer, y deja reintentar.
 
 #### Scenario: conversación nueva
 

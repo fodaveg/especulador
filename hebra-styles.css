@@ -237,6 +237,7 @@
   transition-timing-function: ease-out;
 }
 
+.esp-toolbar-button:disabled,
 .esp-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;

@@ -69,7 +69,10 @@ export function orderProblems(items: readonly PluginAiItem[]): string[] {
       if (role === 'user' && previous === 'tool') problems.push('user detrás de tool');
       if (role === 'assistant' && !content && calls.length === 0) problems.push('assistant vacío');
     }
-    for (const { id } of calls) pending.add(id);
+    for (const { id } of calls) {
+      if (pending.has(id)) problems.push(`id de llamada repetido: ${id}`);
+      pending.add(id);
+    }
     previous = role;
   }
   if (pending.size > 0) problems.push('llamada sin resultado al final');

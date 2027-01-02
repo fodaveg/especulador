@@ -1,24 +1,35 @@
 /**
- * El historial de la conversación, por turnos enteros: lo que va al modelo, qué notas lleva
- * dentro cada turno, cómo se cierra y qué se recorta para caber en los topes de Hebra.
+ * El historial de la conversación, por turnos enteros: lo que va al modelo, cómo se cierra y
+ * qué se recorta para caber en los topes de Hebra.
  */
-import { trimHistory, type ChatEnd, type HistoryBudget } from '@fodaveg/soplo/chat';
+import { trimHistory, type ChatEnd } from '@fodaveg/soplo/chat';
 import type { CompletionRequest, ModelItem } from '@fodaveg/soplo/core';
 import type { PersonEvent } from './tools/tool';
 
 /** Topes del servidor por petición: bytes entre mensajes y herramientas, y número de mensajes. */
 const MAX_REQUEST_BYTES = 256 * 1024;
 const MAX_MESSAGES = 256;
-/** `trimHistory` mide caracteres y el servidor bytes: una tilde ocupa dos y un emoji, dos por unidad. */
-const BYTES_PER_CHAR = 2;
 
 const bytesOf = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).length;
 
-/** Lo que queda para el historial tras las instrucciones (un mensaje más) y las herramientas. */
-const budgetOf = ({ systemPrompt, tools = [] }: CompletionRequest): HistoryBudget => ({
-  maxItems: MAX_MESSAGES - 1,
-  maxChars: Math.floor((MAX_REQUEST_BYTES - bytesOf(systemPrompt) - bytesOf(tools)) / BYTES_PER_CHAR)
-});
+/** Lo que queda en bytes para el historial tras las instrucciones y las herramientas. */
+const bytesLeft = ({ systemPrompt, tools = [] }: CompletionRequest): number =>
+  MAX_REQUEST_BYTES - bytesOf(systemPrompt) - bytesOf(tools);
+
+/**
+ * Los turnos de `items` que caben, con las instrucciones como un mensaje más. `trimHistory` mide
+ * caracteres y no los bytes del servidor: mientras sobren, se le pide un turno menos.
+ */
+function fittingItems(items: readonly ModelItem[], maxBytes: number): ModelItem[] {
+  let kept = trimHistory(items, { maxItems: MAX_MESSAGES - 1 });
+  while (bytesOf(kept) > maxBytes) {
+    const fewer = trimHistory(kept, { maxItems: kept.length - 1 });
+    // El turno en curso va siempre, quepa o no.
+    if (fewer.length === kept.length) break;
+    kept = fewer;
+  }
+  return kept;
+}
 
 /** Lo que la persona vio de un suceso, dicho para el modelo. Un aviso puede nombrar una nota que no debe salir. */
 const SEEN: { [Type in PersonEvent['type']]: (event: Extract<PersonEvent, { type: Type }>) => string } = {
@@ -38,8 +49,9 @@ const isEmptyRound = ({ lastResult }: ChatEnd): boolean =>
 
 /**
  * La respuesta como queda en el historial: sin la vuelta que no dijo ni pidió nada y, si no acaba
- * en algo dicho por el asistente, cerrada con lo que vio la persona (`seen`). Mistral rechaza un
- * mensaje del usuario justo detrás de la salida de una herramienta.
+ * en algo dicho por el asistente, cerrada con lo que vio la persona (`seen`). Así el modelo sabe en
+ * el turno siguiente qué se preguntó o se hizo, y ningún mensaje del usuario queda detrás de la
+ * salida de una herramienta, orden que algunas plantillas de Mistral no admiten.
  */
 export function closedReply(end: ChatEnd, seen: readonly string[]): ModelItem[] {
   const empty: readonly unknown[] = isEmptyRound(end) ? end.lastResult.raw : [];
@@ -50,26 +62,16 @@ export function closedReply(end: ChatEnd, seen: readonly string[]): ModelItem[] 
   return [...items, { type: 'message', role: 'assistant', content }];
 }
 
-/** Un turno entero: empieza en el mensaje de la persona. */
-interface Exchange {
-  readonly items: readonly ModelItem[];
-  /** Las notas cuyo contenido entró en este turno. */
-  readonly noteIds: ReadonlySet<string>;
-}
-
-export class History {
-  #exchanges: Exchange[] = [];
+export class ChatHistory {
+  /** Cada turno entero: empieza en el mensaje de la persona. */
+  #exchanges: (readonly ModelItem[])[] = [];
 
   get items(): ModelItem[] {
-    return this.#exchanges.flatMap(({ items }) => items);
+    return this.#exchanges.flat();
   }
 
-  get noteIds(): string[] {
-    return this.#exchanges.flatMap(({ noteIds }) => [...noteIds]);
-  }
-
-  add(items: readonly ModelItem[], noteIds: ReadonlySet<string>): void {
-    this.#exchanges.push({ items, noteIds });
+  add(items: readonly ModelItem[]): void {
+    this.#exchanges.push(items);
   }
 
   clear(): void {
@@ -81,9 +83,9 @@ export class History {
    * avisa de que el modelo ya no tiene delante algo que tenía.
    */
   fit(request: CompletionRequest, onDrop: () => void): ModelItem[] {
-    const items = trimHistory(request.items, budgetOf(request));
+    const items = fittingItems(request.items, bytesLeft(request));
     const kept = new Set(items);
-    const remaining = this.#exchanges.filter((exchange) => kept.has(exchange.items[0]!));
+    const remaining = this.#exchanges.filter((exchange) => kept.has(exchange[0]!));
     if (remaining.length < this.#exchanges.length) {
       this.#exchanges = remaining;
       onDrop();
