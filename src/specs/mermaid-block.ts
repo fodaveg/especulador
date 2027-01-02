@@ -3,9 +3,10 @@ import { appendBlock, editSection, fencedBlocks, type SectionEdit } from './sect
 
 const blockOf = (code: string): string => `\`\`\`mermaid\n${code.trim()}\n\`\`\``;
 
-/** Añade un diagrama al final de la sección. */
+/** Añade un diagrama al final de la sección. Repetir uno que ya está no lo duplica. */
 export function appendMermaidBlock(body: string, section: string, code: string): SectionEdit {
-  return editSection(body, section, (current) => appendBlock(current, blockOf(code), '\n\n'));
+  const block = blockOf(code);
+  return editSection(body, section, (current) => (current.includes(block) ? current : appendBlock(current, block, '\n\n')));
 }
 
 /** Sustituye el primer diagrama de la sección; si no hay ninguno, lo añade. */

@@ -145,11 +145,13 @@ export async function appendDecision(
 
 const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');
 
-/** Si lo último apuntado sobre la pregunta de `entry`, del día que sea, es esa misma respuesta. */
+const unpunctuated = (text: string): string => text.replace(/[.\s]+$/, '');
+
+/** Si lo último apuntado sobre la pregunta de `entry`, del día que sea, es esa respuesta, con o sin punto final. */
 function alreadyDecided(body: string, question: string, entry: string): boolean {
   const lines = extractSection(body, DECISIONS_SECTION)?.split('\n') ?? [];
   const latest = lines.filter((line) => line.includes(question)).at(-1);
-  return latest?.trimEnd().endsWith(entry) ?? false;
+  return latest !== undefined && unpunctuated(latest).endsWith(unpunctuated(entry));
 }
 
 /** Guarda `edit` sobre `note` tal como se ha leído. */

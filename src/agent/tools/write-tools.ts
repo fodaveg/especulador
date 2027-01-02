@@ -69,12 +69,12 @@ export const recordDecision: SpecTool = {
   def: {
     name: 'registrar_decision',
     description:
-      'Registra en la sección Decisiones de la spec activa una decisión que la persona haya tomado en TEXTO LIBRE (fecha, pregunta y respuesta). No la uses para opciones pinchables: esas ya se registran solas.',
+      'Apunta en la sección Decisiones de la spec activa (fecha, pregunta y respuesta) una decisión de producto: algo sobre lo que hará o cómo será lo especificado, elegido por la persona en TEXTO LIBRE. Lo que propones o recomiendas sigue siendo una pregunta abierta mientras ella no lo elija, y lo que dice sobre la propia entrevista no es una decisión de producto. La opción que pincha la apunta el plugin.',
     parameters: {
       type: 'object',
       properties: {
-        pregunta: { type: 'string', description: 'La pregunta que se respondió' },
-        respuesta: { type: 'string', description: 'La decisión tomada, en texto libre' }
+        pregunta: { type: 'string', description: 'La pregunta sobre el producto que la persona ha contestado' },
+        respuesta: { type: 'string', description: 'Las palabras de la persona tal como las dijo, sin añadidos ni deducciones' }
       },
       required: ['pregunta', 'respuesta']
     }

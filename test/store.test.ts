@@ -121,6 +121,7 @@ test('registrar otra vez la misma decisión no la duplica ni obliga a releer', a
   modelReads(session, read.note);
 
   assert.equal((await appendDecision(fake.api, session, spec.id, '¿Color?', 'Azul')).kind, 'saved');
+  await appendDecision(fake.api, session, spec.id, '¿Color?', 'Azul.');
   assert.equal((await decisionsOf(fake, spec.id)).length, 1);
   assert.equal((await writeAsAgent(fake.api, session, spec.id, edit)).kind, 'saved');
 });

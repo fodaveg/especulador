@@ -39,6 +39,7 @@ test('los diagramas se acumulan, o sustituyen al primero de la sección', () => 
   const first = appendMermaidBlock(specTemplate('T'), 'Técnico', 'graph TD\n  A-->B').body;
   const two = appendMermaidBlock(first, 'Técnico', 'graph LR\n  X-->Y').body;
   assert.equal(extractSection(two, 'Técnico')!.match(/```mermaid/g)!.length, 2);
+  assert.equal(appendMermaidBlock(two, 'Técnico', 'graph LR\n  X-->Y').body, two, 'el mismo diagrama no se duplica');
   const replaced = replaceMermaidBlock(first, 'Técnico', 'graph LR\n  X-->Y').body;
   assert.equal(extractSection(replaced, 'Técnico'), '```mermaid\ngraph LR\n  X-->Y\n```');
 });
