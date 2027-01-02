@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { diffText } from '../src/specs/diff';
+import { linkedNoteIds } from '../src/specs/links';
+import { appendMermaidBlock, replaceMermaidBlock } from '../src/specs/mermaid-block';
+import { extractSection, replaceSection } from '../src/specs/sections';
+import { specTemplate } from '../src/specs/store';
+
+test('replaceSection sustituye la sección y deja igual las demás', () => {
+  const result = replaceSection(specTemplate('Mi spec'), 'Producto', 'Contenido nuevo');
+  assert.equal(result.found, true);
+  assert.ok(result.body.includes('## Producto\n\nContenido nuevo\n\n## Técnico\n\n## Decisiones'));
+});
+
+test('replaceSection añade la sección al final si no existe', () => {
+  const result = replaceSection(specTemplate('T'), 'Nueva', 'X');
+  assert.equal(result.found, false);
+  assert.ok(result.body.endsWith('## Nueva\n\nX\n'));
+});
+
+test('replaceSection se lleva las subsecciones y nada más', () => {
+  const body = '# T\n\n## A\n\ntexto A\n\n### Sub\n\nsub\n\n## B\n\ntexto B\n';
+  assert.equal(replaceSection(body, 'A', 'nuevo').body, '# T\n\n## A\n\nnuevo\n\n## B\n\ntexto B\n');
+});
+
+test('un comentario «# …» dentro de un bloque de código no es un encabezado', () => {
+  const code = '```sh\n# Producto\npnpm dev\n```';
+  const body = `# T\n\n## Técnico\n\n${code}\n\nsigue\n\n## Producto\n\nviejo\n`;
+  assert.equal(extractSection(body, 'Técnico'), `${code}\n\nsigue`);
+  assert.equal(replaceSection(body, 'Producto', 'nuevo').body, `# T\n\n## Técnico\n\n${code}\n\nsigue\n\n## Producto\n\nnuevo\n`);
+});
+
+test('cambiar una sección no toca las líneas en blanco del resto', () => {
+  const other = '## B\n\n```py\na = 1\n\n\n\nb = 2\n```\n';
+  assert.ok(replaceSection(`## A\n\nviejo\n\n${other}`, 'A', 'nuevo').body.endsWith(other));
+});
+
+test('los diagramas se acumulan, o sustituyen al primero de la sección', () => {
+  const first = appendMermaidBlock(specTemplate('T'), 'Técnico', 'graph TD\n  A-->B').body;
+  const two = appendMermaidBlock(first, 'Técnico', 'graph LR\n  X-->Y').body;
+  assert.equal(extractSection(two, 'Técnico')!.match(/```mermaid/g)!.length, 2);
+  const replaced = replaceMermaidBlock(first, 'Técnico', 'graph LR\n  X-->Y').body;
+  assert.equal(extractSection(replaced, 'Técnico'), '```mermaid\ngraph LR\n  X-->Y\n```');
+});
+
+test('un diagrama con «$&» se guarda tal cual', () => {
+  const body = appendMermaidBlock(specTemplate('T'), 'Técnico', 'graph TD\n  A-->B').body;
+  const code = 'graph TD\n  A["$& y $1"]-->B';
+  assert.ok(replaceMermaidBlock(body, 'Técnico', code).body.includes(code));
+});
+
+test('diffText marca solo lo que cambia y dice cuánto se calla', () => {
+  assert.equal(diffText('a\nb\nc', 'a\nX\nc'), '- b\n+ X');
+  const long = Array.from({ length: 100 }, (_, index) => `línea ${index}`).join('\n');
+  assert.match(diffText('', long), /… y 41 líneas más$/);
+});
+
+test('linkedNoteIds reconoce las dos formas de enlace y no repite', () => {
+  const [a, b] = ['11111111-1111-4111-8111-111111111111', 'AAAAAAAA-2222-4222-8222-222222222222'];
+  const body = `[a](hebra://note/${a}) [b](https://app.hebra.pro/note/${b}) hebra://note/${a}`;
+  assert.deepEqual(linkedNoteIds(body), [a, b.toLowerCase()]);
+});

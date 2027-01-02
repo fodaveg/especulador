@@ -2,7 +2,7 @@
   "schema": 1,
   "id": "especulador",
   "name": "Especulador",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "apiVersion": "^2.0.0",
   "description": "Specs de producto y técnicas con un chat que entrevista y actualiza la nota en vivo.",
   "author": "fodaveg",
@@ -21,15 +21,11 @@
       "http",
       "secrets",
       "workspace"
-    ],
-    "optional": [
-      "editor",
-      "background"
     ]
   },
   "network": {
     "hosts": [
-      "api.mistral.ai"
+      "api.eu.mistral.ai"
     ]
   },
   "shared": {},

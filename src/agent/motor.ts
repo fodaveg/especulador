@@ -1,67 +1,43 @@
 /**
- * Motor de conversación de especulador (ESP-3).
+ * Motor de conversación: Mistral por la red de Hebra, con el tope de gasto diario delante.
  *
- * Cadena: MistralChat (Soplo, transporte inyectado) → tope de gasto → modelo
- * metered. MistralChat ya implementa `StreamingChatModel` y `EndpointPricing`, así
- * que no hace falta `streamingFromComplete`.
- *
- * Secrets (llavero por plugin y dispositivo, nunca se sincronizan):
- * - `mistral-api-key`: clave de la API de Mistral. Obligatoria para conversar.
- * - `spend-cap-usd`: tope de gasto en USD por sesión de Hebra (defecto 5). El tope
- *   vive en memoria: al reiniciar Hebra se reinicia el contador (limitación MVP).
+ * Se hace uno por turno con los ajustes de ese momento: poner la clave, subir el tope o
+ * cambiar de modelo vale para el siguiente mensaje, sin recargar Hebra.
  */
+import { DailyBudgetMeter, meteredStreamingChatModel, type StreamingChatModel } from '@fodaveg/soplo/core';
+import { MISTRAL_EU_BASE_URL, MistralChat } from '@fodaveg/soplo/mistral';
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
-import { MistralChat } from '@fodaveg/soplo/mistral';
-import {
-  createSpendCap,
-  meteredStreamingChatModel,
-  type SpendCap,
-  type StreamingChatModel
-} from '@fodaveg/soplo/core';
 import { createHebraFetch } from './hebra-fetch';
-
-export const MISTRAL_API_KEY_SECRET = 'mistral-api-key';
-export const SPEND_CAP_USD_SECRET = 'spend-cap-usd';
-export const DEFAULT_SPEND_CAP_USD = 5;
+import { readApiKey, type Settings, type SettingsStore } from './settings';
 
 export interface Motor {
   readonly model: StreamingChatModel;
-  readonly cap: SpendCap;
-  spentUsd(): number;
-  remainingUsd(): number;
-}
-
-export async function readSpendCapUsd(api: HebraPluginApi): Promise<number> {
-  const raw = await api.secrets.get(SPEND_CAP_USD_SECRET);
-  const parsed = raw == null ? NaN : Number(raw);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_SPEND_CAP_USD;
-}
-
-export async function hasApiKey(api: HebraPluginApi): Promise<boolean> {
-  return (await api.secrets.get(MISTRAL_API_KEY_SECRET)) != null;
+  readonly modelName: string;
 }
 
 export class MissingApiKeyError extends Error {
   constructor() {
-    super(
-      'Falta la clave de Mistral. Guárdala con api.secrets.set("mistral-api-key", …) antes de conversar.'
-    );
+    super('Falta la clave de Mistral. Ponla en los ajustes de Especulador y vuelve a intentarlo.');
     this.name = 'MissingApiKeyError';
   }
 }
 
-export async function createMotor(api: HebraPluginApi): Promise<Motor> {
-  const apiKey = await api.secrets.get(MISTRAL_API_KEY_SECRET);
-  if (apiKey == null || apiKey === '') throw new MissingApiKeyError();
+/** El medidor del gasto de hoy: el mismo para cobrar un turno y para enseñarlo en los ajustes. */
+export const spendMeter = ({ spendCapUsd }: Settings, { spendStore }: SettingsStore): DailyBudgetMeter =>
+  new DailyBudgetMeter({ dailyBudgetUsd: spendCapUsd, store: spendStore });
 
-  const base = new MistralChat({ apiKey, fetch: createHebraFetch(api) });
-  const cap = createSpendCap({ limitUsd: await readSpendCapUsd(api) });
-  const model = meteredStreamingChatModel(base, cap.wrap());
-
+export async function createMotor(api: HebraPluginApi, store: SettingsStore): Promise<Motor> {
+  const apiKey = await readApiKey(api);
+  if (!apiKey) throw new MissingApiKeyError();
+  const settings = await store.read();
+  const mistral = new MistralChat({
+    apiKey,
+    // El servidor europeo, que es el que declara `network.hosts` en hebra.json.
+    baseUrl: MISTRAL_EU_BASE_URL,
+    fetch: createHebraFetch(api)
+  });
   return {
-    model,
-    cap,
-    spentUsd: () => cap.spentUsd(),
-    remainingUsd: () => cap.remainingUsd()
+    model: meteredStreamingChatModel(mistral, spendMeter(settings, store)),
+    modelName: settings.model
   };
 }

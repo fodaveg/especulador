@@ -1,48 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import type { PluginNote } from 'hebra-plugin-api/v2';
-import { buildExportMarkdown, exportFileName, exportToVaultFile, slugify } from '../src/specs/export';
+import { buildExportMarkdown, exportFileName, slugify } from '../src/specs/export';
 import { specTemplate } from '../src/specs/store';
-import { makeStubApi } from './helpers';
 
-function note(body: string, title = 'Mi Spec ¿rara?'): PluginNote {
-  return { id: 'abc-123', title, body } as PluginNote;
-}
+const spec = (body: string, title = 'Pagos: v2') => ({ id: 'abc-123', folderId: 'f', title, body });
 
-test('buildExportMarkdown completa lleva frontmatter y el cuerpo entero', () => {
-  const md = buildExportMarkdown(note(specTemplate('Mi Spec ¿rara?')), 'completa');
-  assert.ok(md.startsWith('---\ntitle: Mi Spec ¿rara?\ntype: spec\nstate: vigente'));
-  assert.ok(md.includes('source: hebra://note/abc-123'));
-  assert.ok(md.includes('## Producto'));
-  assert.ok(md.includes('## Técnico'));
+test('la spec completa sale con un solo frontmatter, que se puede leer, y con su capacidad', () => {
+  const markdown = buildExportMarkdown(spec(specTemplate('Pagos: v2')), 'completa');
+  const [, head, body] = markdown.split(/^---$/m);
+  assert.equal(markdown.match(/^---$/gm)?.length, 2);
+  for (const line of ['title: "Pagos: v2"', 'type: "spec"', 'capability: "pagos-v2"', 'state: "vigente"', 'source: "hebra://note/abc-123"']) {
+    assert.equal(head.split('\n').filter((other) => other === line).length, 1, line);
+  }
+  assert.ok(body.includes('## Producto') && body.includes('## Técnico'));
 });
 
-test('buildExportMarkdown de sección técnica; error si la sección no existe', () => {
-  const md = buildExportMarkdown(note(specTemplate('T'), 'T'), 'tecnica');
-  assert.ok(md.includes('type: spec-section'));
-  assert.ok(md.includes('section: Técnico'));
-  assert.ok(md.includes('# T — Técnico'));
-  assert.throws(() => buildExportMarkdown(note('# Sin secciones\n'), 'tecnica'), /no tiene sección/);
+test('las demás propiedades de la persona se conservan', () => {
+  const body = '---\ntitle: Viejo\ntags:\n  - pagos\nowner: Ana\n---\n\n# Pagos\n';
+  const markdown = buildExportMarkdown(spec(body), 'completa');
+  assert.ok(markdown.includes('tags:\n  - pagos\nowner: Ana\n---'));
+  assert.ok(!markdown.includes('Viejo'));
 });
 
-test('slugify y exportFileName generan nombres de fichero válidos', () => {
+test('una sección sale sola y dice de qué spec es; si no existe, falla', () => {
+  const markdown = buildExportMarkdown(spec('# T\n\n## Técnico\n\nPostgres\n\n## Decisiones\n\nNo\n'), 'tecnica');
+  assert.ok(markdown.includes('type: "spec-section"') && markdown.includes('section: "Técnico"'));
+  assert.ok(markdown.endsWith('# Pagos: v2: Técnico\n\nPostgres\n'));
+  assert.throws(() => buildExportMarkdown(spec('# Sin secciones\n'), 'tecnica'), /no tiene sección/);
+});
+
+test('los nombres de fichero son válidos', () => {
   assert.equal(slugify('Mi Spec ¿rara?'), 'mi-spec-rara');
   assert.equal(slugify('***'), 'spec');
-  const name = exportFileName(note(specTemplate('T')), 'tecnica');
-  assert.ok(name.endsWith('.md'));
-  assert.ok(name.includes('-tecnica-'));
-});
-
-test('exportToVaultFile guarda el .md con blobPut + fileCreate', async () => {
-  // El host falso no implementa blobPut/fileCreate: stub en memoria.
-  const created = note(specTemplate('Mi spec'), 'Mi spec');
-  const { api, files } = makeStubApi(created);
-
-  const name = await exportToVaultFile(api, created, 'completa');
-  assert.ok(name.endsWith('.md'));
-  const saved = files.get(name);
-  assert.ok(saved, 'el fichero queda registrado con su sha');
-  const text = new TextDecoder().decode(saved!.bytes);
-  assert.ok(text.includes('type: spec'));
-  assert.ok(text.includes('## Producto'));
+  assert.match(exportFileName({ title: 'Pagos: v2' }, 'tecnica'), /^pagos-v2-tecnica-[\d-]+\.md$/);
 });

@@ -13,6 +13,15 @@
    ignoraría y height:100% no resolvería con fit auto) y el root cae a la altura
    de trabajo de ESP-13. */
 
+/* Lo común a las tres superficies del plugin: el chat, los ajustes y el diálogo. */
+.esp-surface {
+  color: var(--ink, CanvasText);
+  font-family: var(--text, var(--ui, inherit));
+  font-size: var(--type-ui-md, 0.8125rem);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
 .esp-root {
   display: flex;
   flex-direction: column;
@@ -20,11 +29,6 @@
   height: 780px;
   min-height: 0;
   background: var(--paper, Canvas);
-  color: var(--ink, CanvasText);
-  font-family: var(--text, var(--ui, inherit));
-  font-size: var(--type-ui-md, 0.8125rem);
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
   /* El bloque exterior lleva los radios del sistema y recorta su contenido. */
   border-radius: var(--radius-ui, 14px);
   overflow: hidden;
@@ -51,10 +55,11 @@
      grueso, para que iOS no haga zoom al enfocar el campo.
    - Radio: --radius-control en todos (en carcasas táctiles el anfitrión lo sube
      solo a --radius-ui). */
-.esp-toolbar-select,
+.esp-select,
 .esp-toolbar-button,
 .esp-button,
-.esp-chat-input {
+.esp-chat-input,
+.esp-input {
   box-sizing: border-box;
 }
 
@@ -67,7 +72,7 @@
   border-block-end: 1px solid var(--soft-line, var(--line, #0002));
 }
 
-.esp-toolbar-select {
+.esp-select {
   flex: 1 1 auto;
   min-width: 0;
   /* height explícito y no solo min-height: WebKit (WKWebView, el motor real de
@@ -118,28 +123,6 @@
 
   .esp-toolbar-button:hover:not(:disabled) {
     color: var(--accent-text, var(--ink, CanvasText));
-  }
-}
-
-@media (pointer: coarse) {
-  .esp-toolbar-select,
-  .esp-toolbar-button,
-  .esp-button,
-  .esp-chat-input {
-    min-height: var(--hit-touch, 44px);
-  }
-
-  .esp-toolbar-select {
-    height: var(--hit-touch, 44px);
-  }
-
-  .esp-toolbar-button {
-    min-width: var(--hit-touch, 44px);
-  }
-
-  /* 16 px solo con el dedo: por debajo, iOS hace zoom al enfocar el campo. */
-  .esp-chat-input {
-    font-size: var(--type-ui-field-touch, 1rem);
   }
 }
 
@@ -256,12 +239,19 @@
   transition-timing-function: ease-out;
 }
 
+.esp-button[hidden] {
+  display: none;
+}
+
 .esp-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.esp-retry {
+.esp-msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
   margin-inline-start: auto;
 }
 
@@ -280,7 +270,8 @@
   border-block-start: 1px solid var(--soft-line, var(--line, #0002));
 }
 
-.esp-chat-input {
+.esp-chat-input,
+.esp-input {
   flex: 1 1 auto;
   min-width: 0;
   resize: none;
@@ -302,7 +293,8 @@
   caret-color: var(--accent, Highlight);
 }
 
-.esp-chat-input::placeholder {
+.esp-chat-input::placeholder,
+.esp-input::placeholder {
   color: var(--muted, GrayText);
   opacity: 1;
 }
@@ -311,9 +303,74 @@
   flex: 0 0 auto;
 }
 
-/* ---- Preguntas con opciones pinchables ---- */
+/* ---- Tarjetas con opciones pinchables: preguntas, conflictos y carpeta ---- */
+.esp-msg-card {
+  align-self: stretch;
+  max-width: 100%;
+}
+
 .esp-options p {
   margin-block: 0 var(--space-2, 8px);
+}
+
+.esp-options p:last-child {
+  margin-block-end: 0;
+}
+
+/* Las diferencias de un conflicto: con su propio desplazamiento, para no perder los botones. */
+.esp-options-detail {
+  max-height: 220px;
+  overflow: auto;
+  margin-block: 0 var(--space-2, 8px);
+  padding: var(--space-2, 8px);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: var(--type-ui-xs, 0.6875rem);
+  white-space: pre-wrap;
+  background: var(--panel, Canvas);
+  border: 1px solid var(--soft-line, var(--line, #0002));
+  border-radius: var(--radius-control, 8px);
+}
+
+.esp-copy-text {
+  display: block;
+  width: 100%;
+  margin-block: var(--space-2, 8px);
+}
+
+/* ---- Ajustes y diálogo ---- */
+.esp-dialog {
+  padding: var(--space-3, 12px);
+}
+
+.esp-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4, 16px);
+}
+
+.esp-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1, 4px);
+}
+
+.esp-field p,
+.esp-settings-status {
+  margin: 0;
+}
+
+.esp-field-label {
+  font-weight: 600;
+}
+
+.esp-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2, 8px);
+}
+
+.esp-field-row .esp-input {
+  flex: 1 1 12rem;
 }
 
 .esp-options-list {
@@ -344,14 +401,39 @@
   font-size: var(--type-ui-sm, 0.75rem);
 }
 
+/* Con el dedo. Va después de las reglas de cada control: con la misma especificidad manda la última. */
+@media (pointer: coarse) {
+  .esp-select,
+  .esp-toolbar-button,
+  .esp-button,
+  .esp-chat-input,
+  .esp-input {
+    min-height: var(--hit-touch, 44px);
+  }
+
+  .esp-select {
+    height: var(--hit-touch, 44px);
+  }
+
+  .esp-toolbar-button {
+    min-width: var(--hit-touch, 44px);
+  }
+
+  /* 16 px solo con el dedo: por debajo, iOS hace zoom al enfocar el campo. */
+  .esp-chat-input,
+  .esp-input {
+    font-size: var(--type-ui-field-touch, 1rem);
+  }
+}
+
 /* Foco visible al navegar con teclado. */
-.esp-root :focus-visible {
+.esp-surface :focus-visible {
   outline: 2px solid var(--accent, Highlight);
   outline-offset: 2px;
 }
 
 /* Selección teñida desde la paleta del tema. */
-.esp-root ::selection {
+.esp-surface ::selection {
   background: var(--text-selection, color-mix(in srgb, var(--accent, Highlight) 20%, transparent));
 }
 

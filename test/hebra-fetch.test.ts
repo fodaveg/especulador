@@ -6,7 +6,7 @@ import { createHebraFetch } from '../src/agent/hebra-fetch';
 test('createHebraFetch adapta la request a api.http.request y la response a Response', async () => {
   const fake = createFakePluginApiV2({
     capabilities: ['http'],
-    hosts: ['api.mistral.ai'],
+    hosts: ['api.eu.mistral.ai'],
     http: async () => ({
       status: 201,
       headers: { 'content-type': 'application/json' },
@@ -14,7 +14,7 @@ test('createHebraFetch adapta la request a api.http.request y la response a Resp
     })
   });
   const fetch = createHebraFetch(fake.api);
-  const res = await fetch('https://api.mistral.ai/v1/chat', {
+  const res = await fetch('https://api.eu.mistral.ai/v1/chat', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: '{"model":"x"}'
@@ -24,7 +24,7 @@ test('createHebraFetch adapta la request a api.http.request y la response a Resp
   await fake.settle();
 
   const recorded = fake.recorded.httpRequests[0];
-  assert.equal(recorded.url, 'https://api.mistral.ai/v1/chat');
+  assert.equal(recorded.url, 'https://api.eu.mistral.ai/v1/chat');
   assert.equal(recorded.method, 'POST');
   assert.equal(recorded.body, '{"model":"x"}');
   assert.equal(recorded.headers?.['content-type'], 'application/json');
@@ -36,7 +36,7 @@ test('createHebraFetch rechaza si la señal ya viene abortada', async () => {
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(
-    fetch('https://api.mistral.ai/v1/chat', { signal: controller.signal }),
+    fetch('https://api.eu.mistral.ai/v1/chat', { signal: controller.signal }),
     (error: unknown) => error instanceof Error && error.name === 'AbortError'
   );
   await fake.settle();

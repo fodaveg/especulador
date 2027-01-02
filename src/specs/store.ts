@@ -1,276 +1,107 @@
 /**
- * Acceso a las specs en el vault de Hebra (ESP-4).
+ * Lectura y escritura de las specs en Hebra (specs/02).
  *
- * Reglas de la spec 02 aplicadas:
- * - Escrituras con `expected` (revisión leída): si la nota cambió fuera del chat desde
- *   la última lectura del agente, NO se escribe: se devuelve el diff para avisar.
- * - `noteSave` con revisión vieja devuelve `redirected`: Hebra guardó una COPIA de
- *   conflicto; se informa y no se reintenta a ciegas.
- * - Notas protegidas (`locked`): no se tocan.
- * - Desviación documentada: la API 2.x no expone creación de versiones de Hebra
- *   ("lo irreversible… versiones no está" en PluginVault); la red de seguridad es el
- *   control de concurrencia + la copia de conflicto automática del host.
+ * Ninguna escritura pisa un cambio de la persona, y lo garantiza este módulo, no el prompt:
+ * - El modelo solo escribe sobre un texto que ha visto (`session.seen`). Si la nota cambió
+ *   después, queda un conflicto (`session.conflicts`) y decide la persona.
+ * - Mientras haya un conflicto pendiente en una nota, el modelo no escribe en ella.
+ * - Todo guardado lleva la revisión leída; si choca, Hebra deja una copia y aquí queda
+ *   también como conflicto.
  */
-import type {
-  HebraPluginApi,
-  PluginFolder,
-  PluginNote,
-  PluginNoteListItem,
-  PluginNoteRevision
-} from 'hebra-plugin-api/v2';
+import type { HebraPluginApi, PluginNote, PluginNoteListItem } from 'hebra-plugin-api/v2';
+import { frontmatter } from './frontmatter';
+import { appendBlock, editSection } from './sections';
+import {
+  sameRevision,
+  type ReadableNote,
+  type SpecConflict,
+  type SpecEdit,
+  type SpecSession
+} from './session';
 
-export const SPECS_FOLDER_NAME = 'especificaciones';
+const PAGE_SIZE = 200;
+const DECISIONS_SECTION = 'Decisiones';
 
-/** Lo que el agente ha leído de cada nota: base del control de concurrencia. */
-export interface SpecSession {
-  activeId: string | null;
-  readonly revisions: Map<string, PluginNoteRevision>;
-  readonly bodies: Map<string, string>;
+export type UnreadableKind = 'locked' | 'missing';
+export type ReadResult = { kind: 'ok'; note: ReadableNote } | { kind: UnreadableKind };
+
+export type SaveResult =
+  | { kind: 'saved'; found: boolean }
+  /** El modelo todavía no ha leído la nota. */
+  | { kind: 'unseen' }
+  | { kind: 'conflict'; conflict: SpecConflict }
+  /** Ya había un conflicto sin resolver en la nota. */
+  | { kind: 'pending' }
+  | { kind: UnreadableKind };
+
+/** Todas las notas de la carpeta de especificaciones. */
+export async function listSpecs(api: HebraPluginApi, folderId: string): Promise<PluginNoteListItem[]> {
+  const specs: PluginNoteListItem[] = [];
+  let cursor: string | null = null;
+  do {
+    const page = await api.vault.notesPage(cursor, PAGE_SIZE, { kind: 'folder', folderId });
+    specs.push(...page.items);
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+  return specs;
 }
 
-export function createSpecSession(): SpecSession {
-  return { activeId: null, revisions: new Map(), bodies: new Map() };
-}
-
-export function rememberRead(session: SpecSession, note: PluginNote): void {
-  if (note.body == null) return;
-  session.revisions.set(note.id, note.revision);
-  session.bodies.set(note.id, note.body);
-}
-
-export async function ensureSpecsFolder(api: HebraPluginApi): Promise<PluginFolder> {
-  const folders = await api.vault.foldersList();
-  const found = folders.find((f) => f.name.toLowerCase() === SPECS_FOLDER_NAME);
-  if (found) return found;
-  return api.vault.folderCreate(api.vault.rootFolderId(), SPECS_FOLDER_NAME);
-}
-
-export async function listSpecs(api: HebraPluginApi): Promise<PluginNoteListItem[]> {
-  const folder = await ensureSpecsFolder(api);
-  const page = await api.vault.notesPage(null, 50, { kind: 'folder', folderId: folder.id });
-  return page.items;
-}
-
-export type ReadResult =
-  | { kind: 'ok'; note: PluginNote }
-  | { kind: 'locked' }
-  | { kind: 'missing' };
-
-export async function readSpec(
-  api: HebraPluginApi,
-  session: SpecSession,
-  id: string
-): Promise<ReadResult> {
+/** Lee una nota para el plugin. No cuenta como vista por el modelo: eso es `markSeen`. */
+export async function readNote(api: HebraPluginApi, id: string): Promise<ReadResult> {
   const note = await api.vault.noteRead(id);
   if (!note) return { kind: 'missing' };
-  if (note.locked || note.body == null) return { kind: 'locked' };
-  rememberRead(session, note);
+  if (!isReadable(note)) return { kind: 'locked' };
   return { kind: 'ok', note };
 }
 
+const isReadable = (note: PluginNote): note is ReadableNote => !note.locked && note.body != null;
+
+/** El modelo acaba de recibir el cuerpo entero de `note`. */
+export function markSeen(session: SpecSession, note: ReadableNote): void {
+  session.seen.set(note.id, note.revision);
+}
+
 export function specTemplate(title: string, summary = ''): string {
-  return [
-    '---',
-    `title: ${title}`,
-    'type: spec',
-    '---',
-    '',
-    `# ${title}`,
-    '',
-    summary,
-    '',
-    '## Producto',
-    '',
-    '## Técnico',
-    '',
-    '## Decisiones',
-    ''
-  ].join('\n');
+  const sections = ['## Producto', '## Técnico', `## ${DECISIONS_SECTION}`];
+  return [frontmatter({ title, type: 'spec' }), `# ${title}`, ...(summary ? [summary] : []), ...sections]
+    .join('\n\n')
+    .concat('\n');
 }
 
 export async function createSpec(
   api: HebraPluginApi,
   session: SpecSession,
+  folderId: string,
   title: string,
   summary = ''
 ): Promise<PluginNote> {
-  const folder = await ensureSpecsFolder(api);
-  const note = await api.vault.noteCreate({ folderId: folder.id, body: specTemplate(title, summary) });
+  const note = await api.vault.noteCreate({ folderId, body: specTemplate(title, summary) });
   session.activeId = note.id;
-  rememberRead(session, note);
+  if (isReadable(note)) markSeen(session, note);
   return note;
 }
 
-/** Sustituye el contenido de una sección (por encabezado) o la añade al final. */
-export function replaceSection(
-  body: string,
-  section: string,
-  content: string
-): { body: string; found: boolean } {
-  const lines = body.split('\n');
-  const heading = /^(#{1,6})\s+(.*)$/;
-  const target = section.trim().toLowerCase();
-  let start = -1;
-  let level = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const m = heading.exec(lines[i]);
-    if (m && m[2].trim().toLowerCase() === target) {
-      start = i;
-      level = m[1].length;
-      break;
-    }
-  }
-  if (start === -1) {
-    const trimmed = body.replace(/\s+$/, '');
-    return { body: `${trimmed}\n\n## ${section}\n\n${content.trim()}\n`, found: false };
-  }
-  let end = lines.length;
-  for (let i = start + 1; i < lines.length; i++) {
-    const m = heading.exec(lines[i]);
-    if (m && m[1].length <= level) {
-      end = i;
-      break;
-    }
-  }
-  const next = [...lines.slice(0, start + 1), '', content.trim(), '', ...lines.slice(end)];
-  return { body: next.join('\n').replace(/\n{3,}/g, '\n\n'), found: true };
-}
-
-/** Extrae el texto de una sección (sin su encabezado); null si no existe. */
-export function extractSection(body: string, section: string): string | null {
-  const lines = body.split('\n');
-  const heading = /^(#{1,6})\s+(.*)$/;
-  const target = section.trim().toLowerCase();
-  let start = -1;
-  let level = 0;
-  for (let i = 0; i < lines.length; i++) {
-    const m = heading.exec(lines[i]);
-    if (m && m[2].trim().toLowerCase() === target) {
-      start = i;
-      level = m[1].length;
-      break;
-    }
-  }
-  if (start === -1) return null;
-  let end = lines.length;
-  for (let i = start + 1; i < lines.length; i++) {
-    const m = heading.exec(lines[i]);
-    if (m && m[1].length <= level) {
-      end = i;
-      break;
-    }
-  }
-  return lines.slice(start + 1, end).join('\n').trim();
-}
-
-/** Ids de notas enlazadas desde el cuerpo (solo `hebra://note/<uuid>` en el MVP). */
-export function extractLinkedNoteIds(body: string): string[] {
-  const ids = new Set<string>();
-  for (const m of body.matchAll(/hebra:\/\/note\/([0-9a-f-]{36})/g)) ids.add(m[1]);
-  return [...ids];
-}
-
-/** Diff mínimo por líneas: prefijo y sufijo comunes se recortan; el medio va con -/+. */
-export function diffText(oldBody: string, newBody: string): string {
-  const a = oldBody.split('\n');
-  const b = newBody.split('\n');
-  let pre = 0;
-  while (pre < a.length && pre < b.length && a[pre] === b[pre]) pre++;
-  let post = 0;
-  while (post < a.length - pre && post < b.length - pre && a[a.length - 1 - post] === b[b.length - 1 - post]) {
-    post++;
-  }
-  const out: string[] = [];
-  for (const line of a.slice(pre, a.length - post)) out.push(`- ${line}`);
-  for (const line of b.slice(pre, b.length - post)) out.push(`+ ${line}`);
-  return out.length === 0 ? '(sin cambios de texto)' : out.slice(0, 60).join('\n');
-}
-
-export type SaveResult =
-  | { kind: 'saved'; note: PluginNote; found: boolean }
-  | { kind: 'stale'; diff: string }
-  | { kind: 'conflict'; diff: string }
-  | { kind: 'locked' }
-  | { kind: 'missing' };
-
-/**
- * Escribe el cuerpo de una nota aplicando `transform` sobre el contenido actual,
- * con control de concurrencia: si la nota cambió fuera desde la última lectura del
- * agente (`stale`) o el guardado chocó (`conflict`), no se escribe nada y se
- * devuelve el diff para que el chat avise antes de sobrescribir.
- */
-export async function saveBody(
+/** Escribe un cambio del modelo, solo si la nota sigue como él la vio. */
+export async function writeAsAgent(
   api: HebraPluginApi,
   session: SpecSession,
   id: string,
-  transform: (currentBody: string) => { body: string; found: boolean }
+  edit: SpecEdit
 ): Promise<SaveResult> {
-  const note = await api.vault.noteRead(id);
-  if (!note) return { kind: 'missing' };
-  if (note.locked || note.body == null) return { kind: 'locked' };
-
-  const lastRevision = session.revisions.get(id);
-  const lastBody = session.bodies.get(id);
-  if (
-    lastRevision &&
-    lastBody != null &&
-    (lastRevision.localSeq !== note.revision.localSeq ||
-      lastRevision.bodySha256 !== note.revision.bodySha256)
-  ) {
-    return { kind: 'stale', diff: diffText(lastBody, note.body) };
+  if (session.conflicts.has(id)) return { kind: 'pending' };
+  const read = await readNote(api, id);
+  if (read.kind !== 'ok') return read;
+  const seen = session.seen.get(id);
+  if (!seen) return { kind: 'unseen' };
+  if (!sameRevision(seen, read.note.revision)) {
+    return { kind: 'conflict', conflict: openConflict(session, read.note, edit) };
   }
-
-  const transformed = transform(note.body);
-  const result = await api.vault.noteSave({ id, body: transformed.body, expected: note.revision });
-  if (result.outcome === 'redirected') {
-    return { kind: 'conflict', diff: diffText(note.body, transformed.body) };
-  }
-  // El host puede guardar un cuerpo ligeramente distinto (p. ej. tareas reordenadas):
-  // re-leemos para que la sesión quede con lo efectivo.
-  const effective = await api.vault.noteRead(id);
-  if (effective && !effective.locked && effective.body != null) {
-    rememberRead(session, effective);
-    return { kind: 'saved', note: effective, found: transformed.found };
-  }
-  rememberRead(session, { ...note, body: transformed.body, revision: result.revision });
-  return { kind: 'saved', note, found: transformed.found };
-}
-
-export async function saveSection(
-  api: HebraPluginApi,
-  session: SpecSession,
-  id: string,
-  section: string,
-  content: string
-): Promise<SaveResult> {
-  return saveBody(api, session, id, (body) => replaceSection(body, section, content));
-}
-
-/** Inserta un bloque ```mermaid en una sección; con `replace`, sustituye el primero existente. */
-export function upsertMermaidBlock(
-  body: string,
-  section: string,
-  code: string,
-  replace: boolean
-): { body: string; found: boolean } {
-  const block = `\`\`\`mermaid\n${code.trim()}\n\`\`\``;
-  const current = extractSection(body, section);
-  if (current == null) {
-    return replaceSection(body, section, block);
-  }
-  const fence = /```mermaid\n[\s\S]*?```/;
-  const next =
-    replace && fence.test(current)
-      ? current.replace(fence, block)
-      : current.trim() === ''
-        ? block
-        : `${current.trimEnd()}\n\n${block}`;
-  return replaceSection(body, section, next);
+  return saveOver(api, session, read.note, edit);
 }
 
 /**
- * Añade una decisión a la sección `Decisiones` (ESP-5): fecha, pregunta y respuesta.
- * Reutiliza el control de concurrencia de saveSection.
+ * Añade una decisión (fecha, pregunta y respuesta) a la sección Decisiones. Solo añade una
+ * línea al texto de ahora, así que no necesita que el modelo lo haya visto.
  */
 export async function appendDecision(
   api: HebraPluginApi,
@@ -279,12 +110,73 @@ export async function appendDecision(
   pregunta: string,
   respuesta: string
 ): Promise<SaveResult> {
-  const read = await readSpec(api, session, id);
-  if (read.kind === 'locked') return { kind: 'locked' };
-  if (read.kind === 'missing') return { kind: 'missing' };
-  const current = extractSection(read.note.body ?? '', 'Decisiones') ?? '';
-  const fecha = new Date().toISOString().slice(0, 10);
-  const line = `- ${fecha} — **${pregunta}**: ${respuesta}`;
-  const content = current === '' ? line : `${current}\n${line}`;
-  return saveSection(api, session, id, 'Decisiones', content);
+  const read = await readNote(api, id);
+  if (read.kind !== 'ok') return read;
+  const line = `- ${new Date().toISOString().slice(0, 10)} — **${oneLine(pregunta)}**: ${oneLine(respuesta)}`;
+  return saveOver(api, session, read.note, (body) =>
+    editSection(body, DECISIONS_SECTION, (current) => appendBlock(current, line, '\n'))
+  );
+}
+
+const oneLine = (text: string): string => text.trim().replace(/\s+/g, ' ');
+
+/**
+ * Guarda `edit` sobre `note` tal como se ha leído. El modelo solo da por visto el resultado
+ * si había visto el texto de partida: si no, una edición de la persona pasaría por conocida.
+ */
+async function saveOver(
+  api: HebraPluginApi,
+  session: SpecSession,
+  note: ReadableNote,
+  edit: SpecEdit
+): Promise<SaveResult> {
+  const edited = edit(note.body);
+  const result = await api.vault.noteSave({ id: note.id, body: edited.body, expected: note.revision });
+  if (result.outcome === 'redirected') {
+    const now = await readNote(api, note.id);
+    if (now.kind !== 'ok') return now;
+    return { kind: 'conflict', conflict: openConflict(session, now.note, edit) };
+  }
+  const seen = session.seen.get(note.id);
+  if (seen && sameRevision(seen, note.revision)) {
+    session.seen.set(note.id, result.revision);
+  }
+  return { kind: 'saved', found: edited.found };
+}
+
+function openConflict(session: SpecSession, note: ReadableNote, edit: SpecEdit): SpecConflict {
+  const conflict: SpecConflict = {
+    noteId: note.id,
+    title: note.title,
+    current: { revision: note.revision, body: note.body },
+    proposed: edit(note.body).body,
+    edit
+  };
+  session.conflicts.set(note.id, conflict);
+  return conflict;
+}
+
+/** La persona se queda con su texto: el cambio del chat se descarta. */
+export function discardConflict(session: SpecSession, noteId: string): void {
+  session.conflicts.delete(noteId);
+  session.seen.delete(noteId);
+}
+
+/**
+ * La persona acepta el cambio del chat sobre el texto que se le ha enseñado. Si ha vuelto a
+ * cambiar, no escribe: devuelve el conflicto puesto al día para que decida otra vez.
+ */
+export async function acceptConflict(
+  api: HebraPluginApi,
+  session: SpecSession,
+  conflict: SpecConflict
+): Promise<SaveResult> {
+  const read = await readNote(api, conflict.noteId);
+  if (read.kind !== 'ok') return read;
+  if (!sameRevision(read.note.revision, conflict.current.revision)) {
+    return { kind: 'conflict', conflict: openConflict(session, read.note, conflict.edit) };
+  }
+  const result = await saveOver(api, session, read.note, conflict.edit);
+  if (result.kind === 'saved') discardConflict(session, conflict.noteId);
+  return result;
 }

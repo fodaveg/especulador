@@ -1,120 +1,86 @@
 /**
- * Sesión de chat de especulador (ESP-4): historial en memoria + `runChat` de Soplo
- * con las tools de specs. Sin streaming token a token en la UI (decisión de producto):
- * se consumen todos los eventos y el texto se pinta completo al final del turno.
- *
- * Desviación menor documentada: no se usa `streamingFromComplete` porque `MistralChat`
- * ya implementa `StreamingChatModel` de forma nativa; el contrato de eventos es el mismo.
+ * La conversación con el modelo: el historial en memoria y `runChat` de Soplo con las
+ * herramientas de specs. Cada turno sale como una serie de sucesos para la persona, en el
+ * orden en que pasan; el texto no llega letra a letra, sino entero al cerrar cada vuelta.
  */
-import type { HebraPluginApi } from 'hebra-plugin-api/v2';
-import { runChat, type ChatEnd, type ToolReport } from '@fodaveg/soplo/chat';
-import type { ModelItem, StreamingChatModel } from '@fodaveg/soplo/core';
-import { createSpecTools, OPTIONS_PREFIX } from './tools';
-import type { SpecSession } from '../specs/store';
+import { isTruncatingEnd, runChat, type ChatEnd } from '@fodaveg/soplo/chat';
+import type { ModelItem } from '@fodaveg/soplo/core';
+import type { Motor } from './motor';
+import { systemPrompt } from './prompt';
+import { conversationTools } from './tools';
+import type { PersonEvent, Turn } from './tools/tool';
 
-export const MODEL_SECRET = 'mistral-model';
-export const DEFAULT_MODEL = 'mistral-small-latest';
+const MAX_OUTPUT_TOKENS = 4096;
+const MAX_ROUNDS = 8;
 
-export async function readModelName(api: HebraPluginApi): Promise<string> {
-  const raw = await api.secrets.get(MODEL_SECRET);
-  return raw && raw.trim() !== '' ? raw.trim() : DEFAULT_MODEL;
-}
+/** Un suceso del turno: lo que dice el modelo o lo que cuenta una herramienta. */
+export type TurnEvent = { type: 'text'; text: string } | PersonEvent;
 
-const SYSTEM_PROMPT = `Eres el entrevistador de specs de «Especulador», un plugin de Hebra.
-Tu trabajo: construir y mantener una spec de producto Y técnica conversando con la persona.
-
-Reglas:
-- Haz preguntas de una en una y ve actualizando la spec con lo que responda; no vuelques
-  un cuestionario entero de golpe.
-- Cuando la persona deba elegir entre varias alternativas, usa preguntar_con_opciones con
-  2-4 opciones (marca recommended si tienes una preferencia): tu turno terminará y la
-  conversación retomará con su respuesta. También puede responder en texto libre.
-- Al pinchar una opción, la decisión YA se registra sola en la sección Decisiones; no uses
-  registrar_decision para esas. Usa registrar_decision solo para decisiones que la persona
-  tome en texto libre.
-- Usa leer_spec_activa antes de proponer cambios y reescribir_seccion para persistirlos.
-- La spec sigue OpenSpec: requisitos con escenarios observables (Dado/Cuando/Entonces),
-  en las secciones Producto y Técnico; las decisiones van en Decisiones.
-- Solo lees la spec activa y las notas que esta enlaza; no inventes contenido de notas
-  que no hayas leído.
-- Si una tool devuelve un conflicto o una nota protegida, no reintentes por tu cuenta:
-  cuéntaselo a la persona con el diff y deja que ella decida.
-- Cuando la persona pida llevarse la spec o una sección al repo, usa exportar_spec
-  (completa, producto o tecnica); la exportación es manual, no hay sync automática.
-- Para diagramas, usa insertar_mermaid: el código se valida antes de insertarse; si
-  vuelve un error, corrígelo y reintenta. Los diagramas se guardan como código.
-- Responde en español, breve y concreto. Si no hay spec activa, ofrece crear una.`;
-
-export interface ChatTurn {
-  text: string;
-  reports: ToolReport[];
-  /** True si alguna tool de escritura tocó la spec (para refrescar la vista). */
-  specTouched: boolean;
-}
-
-const WRITE_TOOLS = new Set(['crear_spec', 'reescribir_seccion']);
+const TRUNCATED: TurnEvent = {
+  type: 'problem',
+  text: 'La respuesta se ha cortado por larga. Pide que siga, o que lo haga por partes.'
+};
+const NO_ANSWER: TurnEvent = { type: 'problem', text: 'Mistral ha terminado sin contestar nada. Prueba a decirlo de otra forma.' };
 
 export class ChatSession {
   readonly #items: ModelItem[] = [];
+  /** Lo que ha decidido la persona fuera del chat y el modelo tiene que saber en el próximo turno. */
+  #news: string[] = [];
 
-  constructor(
-    private readonly api: HebraPluginApi,
-    private readonly specs: SpecSession,
-    private readonly model: StreamingChatModel,
-    private readonly modelName: string
-  ) {}
+  constructor(private readonly createMotor: () => Promise<Motor>) {}
 
-  async send(text: string): Promise<ChatTurn> {
-    this.#items.push({ type: 'message', role: 'user', content: text });
+  tellModel(news: string): void {
+    this.#news.push(news);
+  }
+
+  /** Corre un turno. Si falla, el historial queda como antes, y el modelo tendrá que volver a leer. */
+  async *send(text: string, turn: Turn): AsyncGenerator<TurnEvent, void, undefined> {
+    const motor = await this.createMotor();
+    const message: ModelItem = {
+      type: 'message',
+      role: 'user',
+      content: [...this.#news.map((news) => `[Aviso de Especulador: ${news}]`), text].join('\n\n')
+    };
     try {
-      return await this.#runTurn();
+      const end = yield* this.#converse(motor, turn, [...this.#items, message]);
+      this.#items.push(message, ...end.items);
+      this.#news = [];
     } catch (error) {
-      // El turno falló: desencolamos el mensaje para que reintentar no lo duplique.
-      this.#items.pop();
+      turn.session.seen.clear();
       throw error;
     }
   }
 
-  async #runTurn(): Promise<ChatTurn> {
-    const tools = createSpecTools(this.api, this.specs);
-    const reports: ToolReport[] = [];
-    let delta = '';
-    let end: ChatEnd | null = null;
-
-    for await (const event of runChat(
-      { model: this.model, tools },
-      {
-        model: this.modelName,
-        systemPrompt: SYSTEM_PROMPT,
-        items: this.#items,
-        maxOutputTokens: 2048
-      },
-      { maxRounds: 6 }
-    )) {
-      if (event.type === 'text_delta') delta += event.delta;
-      else if (event.type === 'tool_result' || event.type === 'tool_error') reports.push(event);
-      else if (event.type === 'chat_end') end = event;
+  async *#converse(motor: Motor, turn: Turn, items: ModelItem[]): AsyncGenerator<TurnEvent, ChatEnd, undefined> {
+    const waiting: TurnEvent[] = [];
+    let text = '';
+    let silent = true;
+    let end: ChatEnd | undefined;
+    /** Lo dicho hasta ahora: primero el texto de la vuelta y luego lo que hicieron sus herramientas. */
+    function* flush(): Generator<TurnEvent> {
+      const said: TurnEvent[] = text.trim() === '' ? [] : [{ type: 'text', text: text.trim() }];
+      text = '';
+      const events = [...said, ...waiting.splice(0)];
+      if (events.length > 0) silent = false;
+      yield* events;
     }
 
-    if (end) this.#items.push(...end.items);
-
-    const specTouched = reports.some(
-      (r) => r.type === 'tool_result' && WRITE_TOOLS.has(r.invocation.name)
-    );
-    // El payload de opciones lo pinta la UI como botones; no cuenta como texto.
-    const visible = reports.filter(
-      (r) => !(r.type === 'tool_result' && r.output.startsWith(OPTIONS_PREFIX))
-    );
-    const text2 = delta || end?.lastResult.text || (visible.length > 0 ? summaryOf(visible) : '');
-    return { text: text2, reports, specTouched };
+    const specTitle = turn.specId ? ((await turn.api.vault.noteRead(turn.specId))?.title ?? null) : null;
+    const tools = conversationTools(turn, (event) => waiting.push(event));
+    const request = { model: motor.modelName, systemPrompt: systemPrompt(specTitle), items, maxOutputTokens: MAX_OUTPUT_TOKENS };
+    for await (const event of runChat({ model: motor.model, tools }, request, { maxRounds: MAX_ROUNDS })) {
+      if (event.type === 'text_delta') text += event.delta;
+      else if (event.type === 'chat_end') end = event;
+      else if (event.type === 'tool_result') yield* flush();
+      else if (event.type === 'tool_error') {
+        waiting.push({ type: 'problem', text: `El chat no ha podido completar una acción (${event.invocation.name}).` });
+        yield* flush();
+      }
+    }
+    yield* flush();
+    if (!end) throw new Error('La conversación ha terminado sin cerrarse.');
+    if (isTruncatingEnd(end.reason)) yield TRUNCATED;
+    else if (silent) yield NO_ANSWER;
+    return end;
   }
-}
-
-function summaryOf(reports: ToolReport[]): string {
-  if (reports.length === 0) return '(sin respuesta)';
-  return reports
-    .map((r) =>
-      r.type === 'tool_result' ? `${r.invocation.name}: ${r.output}` : `${r.invocation.name}: error (${r.code})`
-    )
-    .join('\n');
 }

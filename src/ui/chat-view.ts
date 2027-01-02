@@ -1,226 +1,159 @@
 /**
- * Vista del chat (ESP-4): mensajes, input con envío y estados de error con reintento.
- * Sin streaming token a token: cada respuesta se pinta completa al final del turno.
+ * Vista del chat: los mensajes, el campo de texto y el estado. Solo pinta y avisa de lo que
+ * hace la persona; quién puede hablar en cada momento lo decide `conversation.ts`.
  */
-import { lucideIcon } from './spec-toolbar';
-
-export interface ChatViewRefs {
-  readonly root: HTMLElement;
-  readonly messages: HTMLElement;
-  readonly input: HTMLTextAreaElement;
-  readonly sendButton: HTMLButtonElement;
-  readonly status: HTMLElement;
-}
+import { buildChoiceCard, type ChoiceCard } from './choice-card';
+import { button, element, icon, isSpent, spend, type IconName } from './dom';
 
 export type MessageKind = 'user' | 'assistant' | 'tool-ok' | 'tool-warn' | 'error';
 
-export function buildChatView(
-  doc: Document,
-  handlers: {
-    onSend(text: string): Promise<void>;
-    onRetry(text: string): Promise<void>;
-    /** Texto de estado mientras el turno corre (p. ej. «Escribiendo en «X»…»). */
-    busyLabel?: () => string;
-  }
-): ChatViewRefs {
-  const root = doc.createElement('div');
-  root.className = 'esp-chat-view';
-
-  const messages = doc.createElement('div');
-  messages.className = 'esp-chat-messages';
-  messages.setAttribute('role', 'log');
-  messages.setAttribute('aria-live', 'polite');
-
-  const status = doc.createElement('div');
-  status.className = 'esp-chat-status';
-  status.setAttribute('aria-live', 'polite');
-
-  const form = doc.createElement('form');
-  form.className = 'esp-chat-form';
-  const input = doc.createElement('textarea');
-  input.className = 'esp-chat-input';
-  input.rows = 1;
-  input.placeholder = '¿Qué quieres especificar?';
-  input.setAttribute('aria-label', 'Mensaje para el chat');
-  const sendButton = doc.createElement('button');
-  sendButton.type = 'submit';
-  sendButton.className = 'esp-button esp-send';
-  sendButton.textContent = 'Enviar';
-  form.append(input, sendButton);
-
-  /* Auto-crecimiento (ESP-15): el input arranca a la altura de un control —la
-     norma— y crece con el texto hasta ~6 líneas (132 px); después scrollea
-     dentro. Así input y Enviar arrancan alineados y el campo no impone su
-     altura al formulario. */
-  const autogrow = (): void => {
-    input.style.height = 'auto';
-    input.style.height = `${Math.min(input.scrollHeight, 132)}px`;
-  };
-  input.addEventListener('input', autogrow);
-  /* También al montar: si el placeholder envuelve en un panel muy estrecho, el
-     campo crece para contenerlo en vez de desbordar y pintar el scrollbar del
-     sistema (la «píldora» que se veía dentro del input). */
-  const win = doc.defaultView;
-  if (win) win.requestAnimationFrame(autogrow);
-  else autogrow();
-
-  let lastText = '';
-  let busy = false;
-
-  const submit = async (): Promise<void> => {
-    const text = input.value.trim();
-    if (!text || busy) return;
-    busy = true;
-    lastText = text;
-    input.value = '';
-    autogrow();
-    input.disabled = true;
-    sendButton.disabled = true;
-    status.textContent = handlers.busyLabel?.() ?? 'Pensando…';
-    addMessage(refs, 'user', text);
-    try {
-      await handlers.onSend(text);
-    } finally {
-      busy = false;
-      input.disabled = false;
-      sendButton.disabled = false;
-      status.textContent = '';
-      input.focus();
-    }
-  };
-
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    void submit();
-  });
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      void submit();
-    }
-  });
-
-  root.append(messages, status, form);
-
-  const refs: ChatViewRefs = { root, messages, input, sendButton, status };
-
-  // Reintento de errores: la burbuja de error guarda el texto que falló.
-  refs.root.addEventListener('click', (event) => {
-    const target = event.target as HTMLElement | null;
-    if (target?.classList.contains('esp-retry')) {
-      void handlers.onRetry(lastText);
-    }
-  });
-
-  return refs;
+/** Un botón dentro de un mensaje. Se usa una vez: si vuelve a hacer falta, llega otro mensaje. */
+export interface MessageAction {
+  readonly label: string;
+  run(): void;
 }
 
-/** Lucide «check»: resultado de tool OK. */
-const CHECK = ['M20 6 9 17l-5-5'];
-/** Lucide «triangle-alert»: aviso de tool y error. */
-const TRIANGLE_ALERT = [
-  'm21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z',
-  'M12 9v4',
-  'M12 17h.01'
-];
-/** Lucide «star»: opción recomendada (nunca un carácter Unicode como icono). */
-const STAR = [
-  'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'
-];
+/** Lo que necesita una conversación para mostrarse. */
+export interface ChatScreen {
+  say(kind: MessageKind, text: string, ...actions: MessageAction[]): void;
+  ask(card: ChoiceCard): void;
+  /** Un texto largo para copiar a mano, con su botón. */
+  offerText(label: string, text: string, copy: () => void): void;
+  /** Con un texto, nadie más puede hablar hasta que se pase `null`. */
+  setBusy(label: string | null): void;
+}
 
-/** Icono de estado por tipo de mensaje: el estado nunca va solo por color. */
-const STATUS_ICONS: Partial<Record<MessageKind, readonly string[]>> = {
-  'tool-ok': CHECK,
-  'tool-warn': TRIANGLE_ALERT,
-  error: TRIANGLE_ALERT
+/** Icono por tipo de mensaje: el estado nunca va solo por color. */
+const STATUS_ICONS: Partial<Record<MessageKind, IconName>> = {
+  'tool-ok': 'check',
+  'tool-warn': 'triangleAlert',
+  error: 'triangleAlert'
 };
 
-export function addMessage(refs: ChatViewRefs, kind: MessageKind, text: string): void {
-  const doc = refs.messages.ownerDocument;
-  const bubble = doc.createElement('div');
-  bubble.className = `esp-msg esp-msg-${kind}`;
-  const iconPaths = STATUS_ICONS[kind];
-  if (iconPaths) {
-    const icon = lucideIcon(doc, iconPaths);
-    icon.classList.add('esp-msg-icon');
-    bubble.append(icon);
+/** Alto máximo del campo, unas 6 líneas; a partir de ahí se desplaza por dentro. */
+const MAX_INPUT_HEIGHT = 132;
+
+export class ChatView implements ChatScreen {
+  readonly root: HTMLElement;
+  readonly #messages: HTMLElement;
+  readonly #status: HTMLElement;
+  readonly #input: HTMLTextAreaElement;
+  readonly #sendButton: HTMLButtonElement;
+  #busy = false;
+  /** Si la persona estaba en el chat al empezar: a quien ya escribe en la nota no se le quita el cursor. */
+  #ownedFocus = false;
+
+  constructor(doc: Document, onSend: (text: string) => void) {
+    this.#messages = element(doc, 'div', 'esp-chat-messages');
+    this.#messages.setAttribute('role', 'log');
+    this.#messages.setAttribute('aria-live', 'polite');
+    this.#status = element(doc, 'div', 'esp-chat-status');
+    this.#status.setAttribute('aria-live', 'polite');
+
+    this.#input = element(doc, 'textarea', 'esp-chat-input');
+    this.#input.rows = 1;
+    this.#input.placeholder = '¿Qué quieres especificar?';
+    this.#input.setAttribute('aria-label', 'Mensaje para el chat');
+    this.#sendButton = element(doc, 'button', 'esp-button esp-send', 'Enviar');
+    this.#sendButton.type = 'submit';
+
+    const form = element(doc, 'form', 'esp-chat-form', this.#input, this.#sendButton);
+    this.#listen(form, onSend);
+    this.root = element(doc, 'div', 'esp-chat-view', this.#messages, this.#status, form);
   }
-  bubble.append(doc.createTextNode(text));
-  if (kind === 'error') {
-    bubble.setAttribute('role', 'alert');
-    const retry = doc.createElement('button');
-    retry.type = 'button';
-    retry.className = 'esp-button esp-retry';
-    retry.textContent = 'Reintentar';
-    bubble.append(retry);
-  }
-  refs.messages.append(bubble);
-  bubble.scrollIntoView({ block: 'end' });
-}
 
-export function setStatus(refs: ChatViewRefs, text: string): void {
-  refs.status.textContent = text;
-}
-
-export interface OptionItem {
-  texto: string;
-  recommended: boolean;
-}
-
-/**
- * Pregunta con opciones pinchables (ESP-5). Al pinchar, los botones se deshabilitan
- * (una sola respuesta), se pinta la opción como mensaje de usuario y se avisa con
- * onPick. La respuesta en texto libre sigue siendo el input de abajo.
- */
-export function addOptionsMessage(
-  refs: ChatViewRefs,
-  pregunta: string,
-  opciones: OptionItem[],
-  onPick: (texto: string) => void
-): void {
-  const doc = refs.messages.ownerDocument;
-  const bubble = doc.createElement('div');
-  bubble.className = 'esp-msg esp-msg-assistant esp-options';
-
-  const question = doc.createElement('p');
-  question.textContent = pregunta;
-  bubble.append(question);
-
-  const list = doc.createElement('div');
-  list.className = 'esp-options-list';
-  for (const option of opciones) {
-    const button = doc.createElement('button');
-    button.type = 'button';
-    button.className = option.recommended
-      ? 'esp-button esp-option esp-option-recommended'
-      : 'esp-button esp-option';
-    if (option.recommended) {
-      const star = lucideIcon(doc, STAR);
-      button.append(star, doc.createTextNode(option.texto));
-      button.setAttribute('aria-label', `${option.texto} (recomendada)`);
-    } else {
-      button.textContent = option.texto;
-    }
-    button.addEventListener('click', () => {
-      list.querySelectorAll('button').forEach((b) => {
-        b.disabled = true;
-      });
-      const chosen = doc.createElement('div');
-      chosen.className = 'esp-msg esp-msg-user';
-      chosen.textContent = option.texto;
-      refs.messages.append(chosen);
-      chosen.scrollIntoView({ block: 'end' });
-      onPick(option.texto);
+  #listen(form: HTMLFormElement, onSend: (text: string) => void): void {
+    const submit = (): void => {
+      const text = this.#input.value.trim();
+      if (!text || this.#busy) return;
+      this.#input.value = '';
+      this.fitInput();
+      onSend(text);
+    };
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      submit();
     });
-    list.append(button);
+    this.#input.addEventListener('input', () => this.fitInput());
+    this.#input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      submit();
+    });
   }
-  bubble.append(list);
 
-  const hint = doc.createElement('p');
-  hint.className = 'esp-placeholder';
-  hint.textContent = 'O escribe tu respuesta abajo (texto libre).';
-  bubble.append(hint);
+  /** Ajusta el alto del campo a su texto. También al montar: en un panel estrecho el texto de ayuda envuelve. */
+  fitInput(): void {
+    this.#input.style.height = 'auto';
+    this.#input.style.height = `${Math.min(this.#input.scrollHeight, MAX_INPUT_HEIGHT)}px`;
+  }
 
-  refs.messages.append(bubble);
-  bubble.scrollIntoView({ block: 'end' });
+  say(kind: MessageKind, text: string, ...actions: MessageAction[]): void {
+    const doc = this.root.ownerDocument;
+    const bubble = element(doc, 'div', `esp-msg esp-msg-${kind}`);
+    const iconName = STATUS_ICONS[kind];
+    if (iconName) {
+      const status = icon(doc, iconName);
+      status.classList.add('esp-msg-icon');
+      bubble.append(status);
+    }
+    bubble.append(element(doc, 'span', 'esp-msg-text', text));
+    if (kind === 'error') bubble.setAttribute('role', 'alert');
+    if (actions.length > 0) bubble.append(this.#actionRow(actions));
+    this.#append(bubble);
+  }
+
+  #actionRow(actions: readonly MessageAction[]): HTMLElement {
+    const doc = this.root.ownerDocument;
+    const buttons = actions.map(({ label, run }) => {
+      const onClick = (): void => {
+        spend(el);
+        run();
+      };
+      const el = button(doc, 'esp-button', onClick, label);
+      return el;
+    });
+    return element(doc, 'span', 'esp-msg-actions', ...buttons);
+  }
+
+  ask(card: ChoiceCard): void {
+    const doc = this.root.ownerDocument;
+    this.#append(element(doc, 'div', 'esp-msg esp-msg-assistant esp-msg-card', buildChoiceCard(doc, card)));
+  }
+
+  offerText(label: string, text: string, copy: () => void): void {
+    const doc = this.root.ownerDocument;
+    const field = element(doc, 'textarea', 'esp-chat-input esp-copy-text');
+    field.readOnly = true;
+    field.rows = 8;
+    field.value = text;
+    field.setAttribute('aria-label', label);
+    this.#append(
+      element(doc, 'div', 'esp-msg esp-msg-assistant esp-msg-card', label, field, button(doc, 'esp-button', copy, 'Copiar'))
+    );
+  }
+
+  setBusy(label: string | null): void {
+    const { activeElement } = this.root.ownerDocument;
+    this.#busy = label !== null;
+    if (this.#busy) this.#ownedFocus = this.root.contains(activeElement);
+    this.#status.textContent = label ?? '';
+    this.#input.disabled = this.#busy;
+    this.#sendButton.disabled = this.#busy;
+    this.#disableActions();
+    if (!this.#busy && this.#ownedFocus && this.root.ownerDocument.hasFocus()) this.#input.focus();
+  }
+
+  /** Los botones de los mensajes también hablan con el modelo: se apagan con el resto. */
+  #disableActions(): void {
+    for (const el of this.#messages.querySelectorAll('button')) {
+      el.disabled = this.#busy || isSpent(el);
+    }
+  }
+
+  #append(message: HTMLElement): void {
+    this.#messages.append(message);
+    this.#disableActions();
+    message.scrollIntoView({ block: 'end' });
+  }
 }

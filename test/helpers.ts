@@ -1,65 +1,65 @@
-import { createFakePluginApiV2, type FakePluginApiV2 } from 'hebra-plugin-api/v2/testing';
-import type { HebraPluginApi, PluginNote } from 'hebra-plugin-api/v2';
-import { ensureSpecsFolder, SPECS_FOLDER_NAME } from '../src/specs/store';
+import { readFileSync } from 'node:fs';
+import { createFakePluginApiV2, type FakePluginApiV2, type FakePluginApiV2Options } from 'hebra-plugin-api/v2/testing';
+import type { HebraPluginApi, PluginCapability, PluginNote } from 'hebra-plugin-api/v2';
+import type { Turn } from '../src/agent/tools/tool';
+import { SPECS_FOLDER_NAME } from '../src/specs/folder';
+import { createSpecSession } from '../src/specs/session';
 
-/** Fake API 2.x con las capabilities que usa especulador. */
-export function makeFake(notes: Record<string, string> = {}): FakePluginApiV2 {
+interface Manifest {
+  capabilities: { required: PluginCapability[] };
+  network: { hosts: string[] };
+}
+
+/** El manifiesto de verdad: el host falso aplica sus permisos y sus servidores, como Hebra. */
+const manifest = JSON.parse(readFileSync('hebra.json', 'utf8')) as Manifest;
+
+export function makeFake(options: FakePluginApiV2Options = {}): FakePluginApiV2 {
   return createFakePluginApiV2({
-    capabilities: ['vault.read', 'vault.write', 'http', 'secrets'],
-    notes
+    capabilities: manifest.capabilities.required,
+    hosts: manifest.network.hosts,
+    ...options
   });
 }
 
-/** Crea una nota en la carpeta `especificaciones` (creándola si no existe). */
-export async function seedSpec(fake: FakePluginApiV2, body: string): Promise<PluginNote> {
-  const folder = await ensureSpecsFolder(fake.api);
-  return fake.api.vault.noteCreate({ folderId: folder.id, body });
+/** Una carpeta de proyecto con su `especificaciones` dentro; devuelve los dos ids. */
+export async function seedProject(fake: FakePluginApiV2, name: string): Promise<{ id: string; specsId: string }> {
+  const { id } = await fake.api.vault.folderCreate('root', name);
+  const specs = await fake.api.vault.folderCreate(id, SPECS_FOLDER_NAME);
+  return { id, specsId: specs.id };
 }
 
-/**
- * API 2.x stub en memoria para lo que el host falso no implementa (blobPut,
- * fileCreate): suficiente para probar la exportación a fichero.
- */
-export function makeStubApi(note: PluginNote): {
+/** Una nota en la carpeta `especificaciones` de un proyecto nuevo. */
+export async function seedSpec(fake: FakePluginApiV2, body: string, project = 'Proyecto'): Promise<PluginNote> {
+  const { specsId } = await seedProject(fake, project);
+  return fake.api.vault.noteCreate({ folderId: specsId, body });
+}
+
+export function makeTurn(api: HebraPluginApi, specId: string | null = null, folderId: string | null = null): Turn {
+  return { api, session: createSpecSession(), specId, resolveFolder: async () => folderId };
+}
+
+export async function bodyOf(fake: FakePluginApiV2, id: string): Promise<string> {
+  return (await fake.api.vault.noteRead(id))?.body ?? '';
+}
+
+/** `api` con ficheros en memoria: `vault.blobPut` es lo que el host falso no implementa. */
+export function withFiles(api: HebraPluginApi): {
   api: HebraPluginApi;
-  files: Map<string, { sha256: string; bytes: Uint8Array }>;
+  files: Map<string, { folderId: string; text: string }>;
 } {
-  const files = new Map<string, { sha256: string; bytes: Uint8Array }>();
+  const files = new Map<string, { folderId: string; text: string }>();
   const blobs = new Map<string, Uint8Array>();
-  const api = {
-    vault: {
-      rootFolderId: () => 'root',
-      foldersList: async () => [
-        { id: 'folder-specs', parentId: null, name: SPECS_FOLDER_NAME, createdAt: 0, updatedAt: 0 }
-      ],
-      folderCreate: async (_parentId: string | null, name: string) => ({
-        id: 'folder-specs',
-        parentId: null,
-        name,
-        createdAt: 0,
-        updatedAt: 0
-      }),
-      noteRead: async (id: string) => (id === note.id ? note : null),
-      blobPut: async (bytes: Uint8Array) => {
-        const sha256 = `sha-${blobs.size + 1}`;
-        blobs.set(sha256, bytes);
-        return { sha256, byteLength: bytes.length, alreadyPresent: false };
-      },
-      fileCreate: async (folderId: string, name: string, sha256: string) => {
-        files.set(name, { sha256, bytes: blobs.get(sha256)! });
-        return {
-          id: `file-${files.size}`,
-          folderId,
-          name,
-          sha256,
-          byteLength: 0,
-          mime: null,
-          createdAt: 0,
-          updatedAt: 0,
-          trashedAt: null
-        };
-      }
+  const vault = {
+    ...api.vault,
+    async blobPut(bytes: Uint8Array) {
+      const sha256 = `sha-${blobs.size + 1}`;
+      blobs.set(sha256, bytes);
+      return { sha256, byteLength: bytes.length, alreadyPresent: false };
+    },
+    async fileCreate(folderId: string, name: string, sha256: string) {
+      files.set(name, { folderId, text: new TextDecoder().decode(blobs.get(sha256)) });
+      return { id: `file-${files.size}`, folderId, name, sha256 };
     }
-  } as unknown as HebraPluginApi;
-  return { api, files };
+  };
+  return { api: { ...api, vault } as unknown as HebraPluginApi, files };
 }

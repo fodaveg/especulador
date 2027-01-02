@@ -17,6 +17,6 @@ await build({
   platform: 'node',
   target: 'es2022',
   outdir: 'dist-test',
-  external: ['hebra-plugin-api', 'hebra-plugin-api/*', '@fodaveg/*', 'mermaid'],
+  external: ['hebra-plugin-api', 'hebra-plugin-api/*', '@fodaveg/*', 'mermaid', 'happy-dom'],
   logLevel: 'info'
 });

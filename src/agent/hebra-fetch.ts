@@ -1,76 +1,51 @@
 /**
- * Adaptador de `fetch` (API estándar) a `api.http.request` de Hebra 2.x.
+ * `fetch` sobre `api.http.request` de Hebra.
  *
- * Soplo inyecta el transporte por constructor (`ProviderOptions.fetch`); dentro del
- * marco aislado del plugin no hay red directa, así que toda llamada sale por la
- * capability `http` de Hebra, que aplica el allowlist de `network.hosts` de hebra.json.
+ * Soplo recibe el transporte por constructor; dentro del marco aislado del plugin no hay red
+ * directa, así que toda llamada sale por la capacidad `http`, que solo deja pasar los hosts
+ * de `network.hosts` de hebra.json.
  *
- * Limitaciones deliberadas del MVP:
- * - `AbortSignal` no se propaga: `api.http.request` no acepta signal. Se respeta el
- *   `timeoutMs` de la init y se lanza si la señal ya venía abortada.
- * - El cuerpo se envía como texto (Soplo serializa JSON a string; es lo único que
- *   necesitaremos). Otros BodyInit se decodifican con TextDecoder cuando es posible.
+ * `api.http.request` no se puede cancelar: si la señal se aborta, quien llama deja de esperar,
+ * pero la petición ya enviada sigue su curso.
  */
 import type { HebraPluginApi } from 'hebra-plugin-api/v2';
 
-type FetchInput = string | URL | Request;
+/** El plazo más largo que admite Hebra; sin pedirlo son 30 s, poco para reescribir una sección. */
+const HTTP_TIMEOUT_MS = 60_000;
 
-function inputUrl(input: FetchInput): string {
-  if (typeof input === 'string') return input;
-  if (input instanceof URL) return input.href;
-  return input.url;
-}
+const NULL_BODY_STATUS: ReadonlySet<number> = new Set([204, 304]);
 
-function inputMethod(input: FetchInput): string | undefined {
-  if (typeof input === 'object' && 'method' in input && typeof input.method === 'string') {
-    return input.method;
-  }
-  return undefined;
-}
-
-function headersToRecord(headers: HeadersInit | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
-  new Headers(headers).forEach((value, key) => {
-    out[key] = value;
+function abortable<T>(pending: Promise<T>, signal: AbortSignal | null | undefined): Promise<T> {
+  if (!signal) return pending;
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    pending.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
   });
-  return out;
 }
 
-async function bodyToText(body: BodyInit | null | undefined): Promise<string | undefined> {
-  if (body == null) return undefined;
-  if (typeof body === 'string') return body;
-  if (body instanceof URLSearchParams) return body.toString();
-  if (body instanceof ArrayBuffer) return new TextDecoder().decode(body);
-  if (ArrayBuffer.isView(body)) {
-    return new TextDecoder().decode(new Uint8Array(body.buffer, body.byteOffset, body.byteLength));
-  }
-  throw new Error(`especulador: BodyInit no soportado por api.http.request: ${typeof body}`);
+/** El cuerpo de la petición: Soplo lo manda siempre serializado. */
+function textBody(body: BodyInit | null | undefined): string | undefined {
+  if (body == null || typeof body === 'string') return body ?? undefined;
+  throw new TypeError('Especulador solo envía cuerpos de texto.');
 }
 
 export function createHebraFetch(api: HebraPluginApi): typeof fetch {
-  return (async (input: FetchInput, init?: RequestInit): Promise<Response> => {
-    if (init?.signal?.aborted) {
-      throw new DOMException('The operation was aborted', 'AbortError');
-    }
-    const headers = {
-      ...headersToRecord(
-        typeof input === 'object' && 'headers' in input ? input.headers : undefined
-      ),
-      ...headersToRecord(init?.headers)
-    };
-    const body = await bodyToText(init?.body);
-    const res = await api.http.request({
-      url: inputUrl(input),
-      method: init?.method ?? inputMethod(input) ?? 'GET',
-      headers,
-      body,
-      timeoutMs: (init as RequestInit & { timeoutMs?: number } | undefined)?.timeoutMs
+  return async (input, init) => {
+    init?.signal?.throwIfAborted();
+    const response = await abortable(
+      api.http.request({
+        url: input instanceof Request ? input.url : String(input),
+        method: init?.method ?? 'GET',
+        headers: Object.fromEntries(new Headers(init?.headers)),
+        body: textBody(init?.body),
+        timeoutMs: HTTP_TIMEOUT_MS
+      }),
+      init?.signal
+    );
+    return new Response(NULL_BODY_STATUS.has(response.status) ? null : response.text, {
+      status: response.status,
+      headers: response.headers
     });
-    // Response no admite cuerpo con status 204/304; el resto va como texto plano.
-    const nullBody = res.status === 204 || res.status === 304;
-    return new Response(nullBody ? null : res.text, {
-      status: res.status,
-      headers: res.headers
-    });
-  }) as typeof fetch;
+  };
 }

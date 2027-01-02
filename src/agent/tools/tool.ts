@@ -1,0 +1,70 @@
+/**
+ * Lo común a las herramientas del chat.
+ *
+ * Una herramienta contesta al modelo (`output`, con la señal de Soplo) y, aparte, puede contar
+ * algo a la persona (`person`): a ella nunca le llega el texto pensado para el modelo.
+ *
+ * Señales: `read`, hizo su trabajo y el modelo puede seguir; `prepared`, cierra el turno y la
+ * palabra pasa a la persona; `unresolved`, no se hizo nada y se dice por qué.
+ */
+import type { ChatToolOutcome } from '@fodaveg/soplo/chat';
+import type { ToolDef } from '@fodaveg/soplo/core';
+import type { HebraPluginApi } from 'hebra-plugin-api/v2';
+import type { SpecConflict, SpecSession } from '../../specs/session';
+
+export interface Option {
+  readonly texto: string;
+  readonly recommended: boolean;
+}
+
+/** Lo que una herramienta cuenta a la persona. */
+export type PersonEvent =
+  | { type: 'done'; text: string }
+  | { type: 'problem'; text: string }
+  | { type: 'created'; noteId: string; title: string }
+  | { type: 'question'; pregunta: string; opciones: readonly Option[] }
+  | { type: 'conflict'; conflict: SpecConflict };
+
+/** Un turno: la spec con la que empezó, aunque la persona abra otra a mitad. */
+export interface Turn {
+  readonly api: HebraPluginApi;
+  readonly session: SpecSession;
+  /** Solo la cambia `crear_spec`. */
+  specId: string | null;
+  /** La carpeta de specs del proyecto con el que empezó el turno; `null` si la persona no la elige. */
+  resolveFolder(): Promise<string | null>;
+}
+
+export interface SpecToolOutcome extends ChatToolOutcome {
+  readonly person?: PersonEvent;
+}
+
+export type ToolInput = Readonly<Record<string, unknown>>;
+
+export interface SpecTool {
+  readonly def: ToolDef;
+  run(input: ToolInput, turn: Turn): Promise<SpecToolOutcome>;
+}
+
+export const unresolved = (output: string): SpecToolOutcome => ({ status: 'unresolved', output });
+
+/** No se ha podido, y la persona también tiene que saberlo. */
+export const problem = (output: string): SpecToolOutcome => ({
+  ...unresolved(output),
+  person: { type: 'problem', text: output }
+});
+
+export const done = (output: string): SpecToolOutcome => ({
+  status: 'read',
+  output,
+  person: { type: 'done', text: output }
+});
+
+export const NO_ACTIVE_SPEC = unresolved(
+  'No hay spec activa. Crea una con crear_spec o pide a la persona que abra una.'
+);
+
+export function textOf(input: ToolInput, key: string): string | undefined {
+  const value = input[key];
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}

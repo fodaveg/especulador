@@ -1,0 +1,174 @@
+/**
+ * Lleva la conversación en pantalla: una sola cosa a la vez, venga de un mensaje, de una
+ * opción pinchada, de «Reintentar» o de un conflicto por resolver.
+ */
+import type { HebraPluginApi } from 'hebra-plugin-api/v2';
+import type { ChatSession, TurnEvent } from './agent/chat';
+import { saveOutcome } from './agent/tools/save-outcome';
+import type { Turn } from './agent/tools/tool';
+import { errorText, isFixedInSettings } from './errors';
+import { diffText } from './specs/diff';
+import type { SpecConflict } from './specs/session';
+import { acceptConflict, appendDecision, discardConflict } from './specs/store';
+import type { SpecDesk } from './spec-desk';
+import type { ChatScreen, MessageAction } from './ui/chat-view';
+
+export interface ConversationDeps {
+  readonly api: HebraPluginApi;
+  readonly desk: SpecDesk;
+  readonly chat: ChatSession;
+  readonly screen: ChatScreen;
+  /** El chat ha creado una spec y ya es la activa. */
+  onSpecCreated(): void;
+}
+
+type Painters = { [Type in TurnEvent['type']]: (event: Extract<TurnEvent, { type: Type }>, turn: Turn) => void };
+
+export class Conversation {
+  #busy = false;
+
+  constructor(private readonly deps: ConversationDeps) {}
+
+  readonly #painters: Painters = {
+    text: ({ text }) => this.deps.screen.say('assistant', text),
+    done: ({ text }) => this.deps.screen.say('tool-ok', text),
+    problem: ({ text }) => this.deps.screen.say('tool-warn', text),
+    created: ({ noteId, title }) => {
+      this.deps.screen.say('tool-ok', `Spec «${title}» creada.`);
+      this.deps.desk.open(noteId);
+      this.deps.onSpecCreated();
+    },
+    question: ({ pregunta, opciones }, { specId }) =>
+      this.deps.screen.ask({
+        text: pregunta,
+        choices: opciones.map(({ texto, recommended }) => ({
+          label: texto,
+          recommended,
+          pick: () => void this.#answer(pregunta, texto, specId)
+        })),
+        hint: 'O escribe tu respuesta abajo (texto libre).'
+      }),
+    conflict: ({ conflict }) => this.#askAbout(conflict)
+  };
+
+  send(text: string): Promise<void> {
+    const turn = this.deps.desk.startTurn(this.deps.desk.session.activeId);
+    return this.#exclusively(turn.specId, async () => {
+      this.deps.screen.say('user', text);
+      await this.#runTurn(text, turn);
+    });
+  }
+
+  /** La persona pincha una opción: se apunta en la spec de la PREGUNTA y sigue la conversación. */
+  #answer(pregunta: string, respuesta: string, specId: string | null): Promise<void> {
+    return this.#exclusively(specId, async () => {
+      this.deps.screen.say('user', respuesta);
+      const turn = this.deps.desk.startTurn(specId);
+      if (specId) await this.#recordDecision(turn, specId, pregunta, respuesta);
+      await this.#runTurn(respuesta, turn);
+    });
+  }
+
+  async #recordDecision(turn: Turn, specId: string, pregunta: string, respuesta: string): Promise<void> {
+    try {
+      const result = await appendDecision(turn.api, turn.session, specId, pregunta, respuesta);
+      const { person } = saveOutcome(result, () => 'Decisión registrada en la sección Decisiones.');
+      if (person) this.#show(person, turn);
+    } catch (error) {
+      this.deps.screen.say('tool-warn', `No se ha podido registrar la decisión: ${errorText(error)}`);
+    }
+  }
+
+  async #runTurn(text: string, turn: Turn): Promise<void> {
+    try {
+      for await (const event of this.deps.chat.send(text, turn)) this.#show(event, turn);
+    } catch (error) {
+      const retry: MessageAction = {
+        label: 'Reintentar',
+        run: () => void this.#exclusively(turn.specId, () => this.#runTurn(text, turn))
+      };
+      const settings: MessageAction = { label: 'Abrir ajustes', run: () => this.deps.api.ui.openSettings() };
+      this.deps.screen.say('error', errorText(error), ...(isFixedInSettings(error) ? [settings] : []), retry);
+    }
+  }
+
+  #show(event: TurnEvent, turn: Turn): void {
+    (this.#painters[event.type] as (event: TurnEvent, turn: Turn) => void)(event, turn);
+  }
+
+  /** Las tres salidas de specs/02. Hasta que elija una, el chat no escribe en esa nota. */
+  #askAbout(conflict: SpecConflict): void {
+    const choice = (label: string, decide: (conflict: SpecConflict) => Promise<void>) => ({
+      label,
+      pick: () => void this.#decide(conflict, decide)
+    });
+    this.deps.screen.ask({
+      text: `Has cambiado «${conflict.title}» mientras el chat trabajaba. No he escrito nada. Esto es lo que quería cambiar sobre tu texto de ahora:`,
+      detail: diffText(conflict.current.body, conflict.proposed),
+      choices: [
+        choice('Mantener lo mío', async (pending) => this.#keepMine(pending)),
+        choice('Aceptar lo del chat', (pending) => this.#acceptChat(pending)),
+        choice('Fusionar a mano', async (pending) => this.#mergeByHand(pending))
+      ]
+    });
+  }
+
+  /** Si la decisión no se puede aplicar, se vuelve a preguntar: el conflicto sigue pendiente. */
+  #decide(conflict: SpecConflict, decide: (conflict: SpecConflict) => Promise<void>): Promise<void> {
+    return this.#exclusively(conflict.noteId, async () => {
+      try {
+        await decide(conflict);
+      } catch (error) {
+        this.deps.screen.say('tool-warn', `No se ha podido: ${errorText(error)}`);
+        this.#askAbout(conflict);
+      }
+    });
+  }
+
+  #keepMine({ noteId, title }: SpecConflict): void {
+    discardConflict(this.deps.desk.session, noteId);
+    this.deps.chat.tellModel(`en «${title}» la persona se ha quedado con su texto y ha descartado tu cambio. Léela otra vez antes de escribir.`);
+    this.deps.screen.say('tool-ok', 'Se queda tu texto. El cambio del chat se descarta.');
+  }
+
+  async #acceptChat(conflict: SpecConflict): Promise<void> {
+    const { api, desk, chat, screen } = this.deps;
+    const result = await acceptConflict(api, desk.session, conflict);
+    if (result.kind === 'saved') {
+      chat.tellModel(`en «${conflict.title}» la persona ha aceptado tu cambio y ya está guardado. Léela otra vez antes de escribir.`);
+      screen.say('tool-ok', 'Cambio del chat guardado sobre tu texto.');
+    } else if (result.kind === 'conflict') {
+      screen.say('tool-warn', 'La nota ha vuelto a cambiar y no he escrito nada. Mira cómo quedaría ahora.');
+      this.#askAbout(result.conflict);
+    } else {
+      discardConflict(desk.session, conflict.noteId);
+      screen.say('tool-warn', 'La spec está protegida o ya no existe: el cambio del chat no se ha guardado.');
+    }
+  }
+
+  #mergeByHand({ noteId, title, proposed }: SpecConflict): void {
+    const { api, desk, chat, screen } = this.deps;
+    discardConflict(desk.session, noteId);
+    chat.tellModel(`en «${title}» la persona va a fusionar tu cambio a mano. Léela otra vez antes de escribir.`);
+    desk.open(noteId);
+    screen.offerText('Así quedaría con el cambio del chat. Copia lo que quieras a la nota:', proposed, () =>
+      void api.clipboard.writeText(proposed).then(
+        () => api.ui.notice('Especulador: texto copiado'),
+        (error: unknown) => api.ui.notice(`Especulador: no se ha podido copiar (${errorText(error)})`)
+      )
+    );
+  }
+
+  async #exclusively(specId: string | null, task: () => Promise<void>): Promise<void> {
+    if (this.#busy) return;
+    this.#busy = true;
+    const title = this.deps.desk.titleOf(specId);
+    this.deps.screen.setBusy(title ? `Escribiendo en «${title}»…` : 'Pensando…');
+    try {
+      await task();
+    } finally {
+      this.#busy = false;
+      this.deps.screen.setBusy(null);
+    }
+  }
+}
