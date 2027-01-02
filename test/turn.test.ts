@@ -8,7 +8,7 @@ import { PluginAiError, type HebraPluginApi, type PluginAiErrorCode, type Plugin
 import type { FakeAiReply, FakeAiTurn, FakePluginApiV2 } from 'hebra-plugin-api/v2/testing';
 import { createMotor, CHOSEN_BY_HOST } from '../src/agent/motor';
 import { specTemplate } from '../src/specs/store';
-import { bodyOf, DECLARED, deviceStorage, makeFake, seedSpec } from './helpers';
+import { bodyOf, DECLARED, deviceStorage, makeFake, seedSpec, withLocked } from './helpers';
 import { startPlugin, until } from './plugin';
 
 const LINKED_ID = '0b6f0c1e-1f5a-4c1b-9d2e-3a4b5c6d7e8f';
@@ -84,7 +84,7 @@ test('un turno entero lee la spec, la escribe y contesta, sin clave y sin salir 
   assert.equal(fake.recorded.httpRequests.length, 0);
   const [first] = fake.ai.requests;
   assert.equal(first.task, 'spec-interview');
-  assert.match(first.systemPrompt, /La spec activa es «Pagos»/);
+  assert.match(first.systemPrompt, /Spec activa en este turno: «Pagos»/);
   assert.ok(first.tools?.some(({ name }) => name === 'leer_spec_activa'));
   assert.deepEqual(idsOf(first), [spec.id]);
   assert.ok(!plugin.chat.text.includes('## Técnico'), 'el cuerpo que lee el modelo no se pinta en el chat');
@@ -207,7 +207,9 @@ test('lo que guardaron las versiones con clave propia se limpia al arrancar', as
   const disk = new Map<string, unknown>([['device-id', 'x'], ['spend', {}]]);
   const fake = makeFake();
   await fake.api.storage.settings.save({ model: 'mistral-large-4', spendCapUsd: 1, spendByDevice: {}, other: 1 });
-  const plugin = await startPlugin({ ...fake.api, storage: { settings: fake.api.storage.settings, device: deviceStorage(disk) } });
+  // Heredado y no copiado: copiar `storage` tocaría `indexedDB`, que el host falso no ofrece.
+  const storage: HebraPluginApi['storage'] = Object.create(fake.api.storage, { device: { value: deviceStorage(disk) } });
+  const plugin = await startPlugin({ ...fake.api, storage });
   t.after(() => plugin.close());
   await until('se limpia el disco', () => disk.size === 0);
   await fake.settle();
@@ -332,17 +334,18 @@ test('conflicto: fusionar a mano abre la nota y deja el texto del chat para copi
 });
 
 test('con un turno en marcha no se puede empezar otro por ninguna vía', async (t) => {
-  let answer = (): void => {};
+  let answer: (() => void) | undefined;
   const { fake, spec, plugin } = await open(t, {
     turns: [ASK, { text: 'Listo.' }],
     pauses: { 2: () => new Promise((resolve) => (answer = resolve)) }
   });
   await plugin.say('pregunta');
   plugin.type('mejor lo escribo');
-  await until('el turno está en marcha', () => plugin.chat.text.includes('Escribiendo en «Pagos»'));
+  await until('la petición está retenida', () => answer !== undefined);
+  assert.ok(plugin.chat.text.includes('Escribiendo en «Pagos»'));
   assert.ok(plugin.chat.buttons('Tarjeta')[0].disabled);
   plugin.type('y otra cosa');
-  answer();
+  answer!();
   await plugin.idle();
   assert.equal(fake.ai.requests.length, 2);
   assert.ok(!(await bodyOf(fake, spec.id)).includes('Tarjeta'));
